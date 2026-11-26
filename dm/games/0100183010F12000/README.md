@@ -31,3 +31,9 @@ The NSP, NUP, extracted modules, RomFS files, keys, shader dumps and generated p
 ## Completion criteria
 
 Add `game.tsv` and any game-specific patches only after shader tables are generated, the host reaches the frame loop, and the profile has been checked on a real Android device. Until then this title remains experimental and unsupported.
+
+## Android shader-decode route
+
+The repository already has an Android-side implementation: `dm/gfx/tools/ue_ondevice.py`. The on-device packer calls it from `shader_split.py` when `DM_UE_DECODE` is set. It extracts shader code archives with `uepak.job`; LZ4 shader records are decoded in Python, while Oodle records are sent to the title's Android host library in tool mode (`DM_UE_HOST`, `DM_UE_HOST_LIB`, `DM_UE_MODULES`).
+
+This means a Mac is not inherently required for the phone's eventual shader split. However, the Android Oodle route requires a built title-specific host library and rewritten module pack. Those do not exist for this unsupported title yet. The next measurable step is to run the repository's `uepak.job` against the complete RomFS and main NSO, then report each archive's shader count and compression type. Do not run this against the survey-only `--heads` extraction: its PAK files contain only their first 32 bytes.
