@@ -382,7 +382,9 @@ final class LibraryScanner {
                 int kind = o.optInt("kind", BASE);
                 String app = o.optString("app_id", "").toUpperCase(Locale.ROOT);
                 if (!app.matches("[0-9A-F]{16}")) app = baseOf(id, kind);
-                Source s = new Source(f, kind, id, app, o.optLong("version", 0), o.optString("name"), o.optString("publisher"));
+                long version = o.optLong("version", 0);
+                if (version == 0) version = filenameVersion(f.getName());
+                Source s = new Source(f, kind, id, app, version, o.optString("name"), o.optString("publisher"));
                 s.size = o.optLong("size", -1); s.unpack = o.optLong("unpack", 0); s.check = o.optLong("check", 0);
                 out.add(s);
             }
