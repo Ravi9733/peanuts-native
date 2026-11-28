@@ -1,0 +1,17 @@
+# Assassin's Creed IV: Black Flag — Android bring-up
+
+- **Title ID:** `010044700DEB0000` (Black Flag base title; Rogue is a separate title).
+- **Target:** Android native host, Vulkan path. This is not an iOS build.
+- **Input expected:** the user's own extracted base-game dump, starting at version 1.0.0.
+- **Status:** investigation started; game-specific profile is intentionally not guessed before the dump survey.
+
+## Bring-up plan
+
+1. Survey the base dump and record the actual program metadata, module build IDs, SDK, memory layout, RomFS markers, and shader/archive formats.
+2. Create `game.tsv` from the surveyed values; identify the game's engine and shader extraction path from evidence in the dump.
+3. Add only verified Android/Vulkan compatibility changes and build a game pack from the user's local dump.
+4. Validate boot stages, Vulkan rendering, audio, memory use, and gameplay on an Android device. Keep the profile marked bring-up until those checks pass.
+
+## Current blocker
+
+The repository does not contain the game dump, and no game-specific profile should be fabricated from the title name alone. The first required artifact is the platform-independent survey generated from the user's extracted base dump. No NSP, keys, or game data belong in this repository.
