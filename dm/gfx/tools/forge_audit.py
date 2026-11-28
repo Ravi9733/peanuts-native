@@ -31,7 +31,7 @@ def audit(path, sample):
             decoded_total = shader_total = block_total = 0
             for off, size, name in chosen:
                 try:
-                    chunks = forge.read(data, off, size, None, f"{path}:{name or off:x}", version=27)
+                    chunks = forge.read(data, off, size, None, f"{path}:{name or hex(off)}", version=27)
                     block_total += len(chunks)
                     for blob in chunks:
                         decoded_total += len(blob)
