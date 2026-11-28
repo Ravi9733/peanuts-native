@@ -25,6 +25,8 @@ The chain version is not in the profile: one version serves every game (`dm/gfx/
 - **`cb_extent.tsv`**: how far into each uniform slot every shader can read, written by `cb_extent.py`. Without it a uniform block the game updates in part inside a render pass is copied whole.
 
 Everything game-specific belongs here. Code reads the profile; it does not hard-code a game.
+A provisional Android `bring-up` profile may omit `shader_map.tsv` before its first phone scan. In that case Prepare skips the targeted scan and builds the map from the dump with a full scan; a `playable` profile must ship its verified map.
+
 
 | Who | Picks the profile with | Reads |
 |---|---|---|
