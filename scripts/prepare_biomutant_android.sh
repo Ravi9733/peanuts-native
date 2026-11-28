@@ -25,13 +25,13 @@ fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 [ -f "$PROFILE/game.tsv" ] || fail "Missing the existing provisional survey profile: $PROFILE/game.tsv. The NSP dump does not need to be extracted again; regenerate only its survey profile."
 
 command -v python >/dev/null 2>&1 || fail "Termux Python is missing."
-command -v c++ >/dev/null 2>&1 || fail "Termux C++ compiler is missing."
+command -v clang++ >/dev/null 2>&1 || fail "Termux clang++ compiler is missing."
 command -v patch >/dev/null 2>&1 || fail "Termux patch utility is missing."
 python -c 'import lz4.block; from backports import zstd' 2>/dev/null || fail "Python needs the already-used lz4 and backports.zstd packages."
 
 mkdir -p "$WORK"
 printf '\n[1/3] Building the Oodle helper for this ARM64 phone...\n'
-bash "$ROOT/dm/third_party/ooz/build.sh" "$OOZ" c++
+bash "$ROOT/dm/third_party/ooz/build.sh" "$OOZ" clang++
 
 printf '\n[2/3] Decoding Biomutant Unreal shader archives...\n'
 DM_OODLE_OOZ="$OOZ" python - "$ROOT" "$ROMFS" "$MAIN" "$UE_SHADERS" <<'PY'
