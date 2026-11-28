@@ -44,7 +44,7 @@ PY
 
 printf '\n[3/3] Scanning the base/update shader set and writing profile tables...\n'
 mkdir -p "$PKG"
-DM_GAME="$ID" DM_GAMES_DIR="$PROFILE_ROOT" DM_GAMES_FIRST=1 DM_UE_SHADERS="$UE_SHADERS" J=2 \
+DM_GAME="$ID" DM_GAMES_DIR="$PROFILE_ROOT" DM_GAMES_FIRST=1 DM_UE_SHADERS="$UE_SHADERS" J="${J:-1}" DM_UE_PARTS="${DM_UE_PARTS:-256}" DM_SPLIT_RESUME="$PROFILE/scan-resume" \
   python "$ROOT/dm/gfx/tools/shader_split.py" \
   "$ROMFS" "$MAIN" "$PKG" \
   "$PROFILE/shader_map.tsv" "$PROFILE/shader_facts.tsv" \
