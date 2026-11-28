@@ -6,8 +6,8 @@ title_id	01004BA017CD6000
 program_id	01004BA017CD6000
 name	Biomutant
 
-# The dump's update is v65536; display version was not present in the NUP survey.
-build	v65536	?	main=4b86fc4fdf7b1a7030d23e7a861e343d	sdk=d5a1029a57d8cd4fdf4eacad87b0cfd0	subsdk0=34577ede441d6dddaa1af845b7869356
+# Biomutant Nintendo Switch update v1.0.1 is package version v65536.
+build	v65536	1.0.1	main=4b86fc4fdf7b1a7030d23e7a861e343d	sdk=d5a1029a57d8cd4fdf4eacad87b0cfd0	subsdk0=34577ede441d6dddaa1af845b7869356
 package	v65536
 shader_versions	v65536
 modules	main subsdk0 sdk
