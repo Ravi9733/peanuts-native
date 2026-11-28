@@ -15,7 +15,9 @@ concurrency:
 jobs:
   biomutant-arm64:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
+    env:
+      ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,8 +26,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Install Android NDK, CMake and platform
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Android NDK, CMake, platform and zsh
         run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
           SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | head -n 1)"
           test -x "${SDKMANAGER}"
           yes | "${SDKMANAGER}" --licenses >/dev/null
@@ -33,7 +40,7 @@ jobs:
       - name: Configure Biomutant Android host
         run: |
           cmake -S android/host -B "${RUNNER_TEMP}/biomutant-host" -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_HOME}/ndk/28.2.13676358/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=33 -DGAME=01004BA017CD6000
       - name: Build Biomutant native host
         run: cmake --build "${RUNNER_TEMP}/biomutant-host" --parallel 4
@@ -41,11 +48,19 @@ jobs:
         run: |
           test -s "${RUNNER_TEMP}/biomutant-host/libnxhost.so"
           file "${RUNNER_TEMP}/biomutant-host/libnxhost.so"
+      - name: Build the real on-device packer stage
+        run: |
+          zsh android/ondevice/build.sh "${RUNNER_TEMP}/nx-pack-work" all
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libnxpack.so"
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libdmsh_xlate.so"
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libSPIRV-Tools-shared.so"
       - name: Build Biomutant Android APK
         run: |
           cd android/app
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug -PnxGames=01004BA017CD6000 -PnxApp=biomutant
+          ./gradlew --no-daemon assembleDebug \
+            -PnxGames=01004BA017CD6000 -PnxApp=biomutant \
+            -PnxPackStage="${RUNNER_TEMP}/nx-pack-work/stage"
       - name: Upload Android APK and host library
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
