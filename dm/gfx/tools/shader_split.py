@@ -4041,6 +4041,45 @@ def uniq_keys(found):
 def last_entries(found):   # {key: entry} of the last copy of each key, unchecked (main's and the host's saved shaders, as before)
     return {k: entry(w, s, c, code, k) for w, s, c, code in found for k in [skey(c, code)]}
 
+def dumped_shaders(d):
+    """Read shader pairs saved by DM_NVN_SHDUMP. Recompute the host key from the bytes so an incomplete or stale pair cannot silently enter the map."""
+    out = []
+    for nm in sorted(f for f in os.listdir(d) if f.endswith('.ctl')):
+        key_name = nm[:-4].removeprefix('SetShaders-')
+        where = f'/shdump/{key_name}#RAW@0x0'
+        cp = os.path.join(d, key_name + '.code')
+        if not os.path.isfile(cp):
+            red(f'{where} has no .code beside it (an interrupted dump)')
+        ctl = open(os.path.join(d, nm), 'rb').read()
+        code = open(cp, 'rb').read()
+        st = 'cs' if code[:4] == CS_MAGIC else sph_stage(code) if code[:4] == GFX_MAGIC else None
+        why = 'the code area header names no stage' if st is None else check(where, st, ctl, code)
+        key = None if why else skey(ctl, code)
+        if key and key_name != key:
+            why = f'the pair hashes to {key}, not the name (possibly a stale control section)'
+        if why:
+            red(f'{where}: {why}')
+        out.append((where, st, ctl, code))
+    return out
+
+
+def manual_pairs():
+    """Read optional profile-declared vertex/pixel pairs that cannot be inferred from shader files."""
+    p = GAME.table('pso_pairs_manual.tsv')
+    if not os.path.exists(p):
+        return set()
+    out = set()
+    with open(p, encoding='utf-8') as f:
+        for line_no, line in enumerate(f, 1):
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            cols = line.split()
+            if len(cols) != 2 or any(len(k) != 16 or any(c not in '0123456789abcdef' for c in k) for k in cols):
+                red(f'{p}:{line_no}: expected two lower-case 16-digit shader keys')
+            out.add((cols[0], cols[1]))
+    return out
+
+
 def nso_image(path):   # an NSO's image (dm/tools/nso.py); nso.Error (a ValueError) on a damaged file
     import nso
     with open(path, 'rb') as f: return bytes(nso.load(f.read(), path).image)
@@ -4336,6 +4375,10 @@ def main():
             if needs_archives and not names:
                 red(f'the RomFS has Unreal shader archives, but there are no decoded shader code archives in {ued} (the NSP script writes them)')
         for nm in names: found += ue_shaders(open(os.path.join(ued, nm), 'rb').read(), f'/ue_shaders/{nm}')
+        # Programs captured at runtime when the game requests a key absent from the file-derived map.
+        shd = os.environ.get('DM_NVN_SHDUMP') or os.path.join(os.path.dirname(os.path.abspath(romfs)), 'shdump')
+        if os.path.isdir(shd):
+            found += dumped_shaders(shd)
         results.append(('main', last_entries(found), var_pairs(found), {}))
     for romfs in dlc_v:
         name = os.path.basename(os.path.normpath(romfs))
