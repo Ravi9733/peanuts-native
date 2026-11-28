@@ -419,7 +419,13 @@ public final class LibrarySettings {
     private static void keysLanded(Activity a) {
         // A firmware picked before the keys said "add your prod.keys first" and stayed so after the keys came, until it was picked a second time (seen on a
         // fresh install; GitHub issue #42 reads like it): with keys in the app it is read now
-        if (PeanutsPrefs.hasKeys(a) && fontsState != null && fontsState.startsWith("Firmware not added: add your prod.keys")) { fontsState = null; firmwareTried = null; }
+        // A firmware read can fail while the old/mismatched keys are loaded. Picking valid keys later must retry
+        // the already selected firmware path; otherwise firmwareTried still equals that path and the app keeps
+        // reporting "not added" until the user picks the same firmware again.
+        if (PeanutsPrefs.hasKeys(a) && !PeanutsPrefs.hasFonts(a) && PeanutsPrefs.firmwareDir(a) != null) {
+            fontsState = null;
+            firmwareTried = null;
+        }
         firmwareAfterAccess(a);
         refreshRows();
         if (GameSheet.current != null) GameSheet.current.keysChanged();
