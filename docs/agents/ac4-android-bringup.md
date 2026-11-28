@@ -67,3 +67,15 @@ Verified from that report:
 3. Locate and decode the game's shader records in the 28 Forge archives and/or module data. Keep the upstream shader profile and its 326 file-derived programs as a reference only until the local dump is matched.
 4. Add a base-v0 game profile only after build IDs, shader keys/pairs, module list, and memory settings are validated against this dump.
 5. Run Android build and device bring-up only after the above gates; this survey is not evidence of a bootable or playable APK.
+
+## Forge archive reconnaissance tool
+
+A read-only first-pass signature scanner is available at `dm/gfx/tools/forge_probe.py`. It scans the user's extracted `.forge` files for exact embedded signatures (BNSH/BAHS, common archive markers, Zstd and LZ4 frame headers, and a few audio/media markers) and prints byte offsets as TSV. It deliberately does not decompress, unpack, or modify the archives; the output is evidence for designing the correct container parser, not a shader extraction result.
+
+Run from the repository root on the device after pulling this branch:
+
+```sh
+python dm/gfx/tools/forge_probe.py "/path/to/extracted/romfs" > "$HOME/ac4-forge-signatures.tsv"
+```
+
+The scanner and its synthetic tests were added in commits `c670a4e` and `bf10d3d`. The synthetic signature/offset and empty-file checks were exercised in the development environment; the scanner has not yet been run against the user's 10.95 GB dump. It uses read-only memory mapping and does not alter game files.
