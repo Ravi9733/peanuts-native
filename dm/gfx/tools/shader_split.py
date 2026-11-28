@@ -2700,7 +2700,6 @@ def ue3_shaders(d, label):
 
 UE_LEGACY, UE_IO = 'UE legacy pak', 'UE IoStore'
 def ue_legacy_jobs(files, parts=64, mains=()):
-    parts = max(1, int(os.environ.get('DM_UE_PARTS', parts)))   # smaller on-device ranges keep each batch's decoded shader results bounded
     """Unreal paks whose shaders are inline in the cooked packages (uepak.inline_shaders): legacy paks (version 4, DRAGON QUEST XI S: pakchunk0-Switch.pak and pakchunk1-Switch.pak, 13.8 GB,
     and the update's *_0_P.pak) and version 11 paks without shader code archives (OCTOPATH TRAVELER II: Majesty-Switch.pak, 3.3 GB). The engine mounts them all as one view, and a patch pak
     (name ending in _P.pak) wins over the others for the same path. Only the newest copy of each path is scanned. With IoStore on (Mario & Luigi: Brothership) the cooked packages are the export bundles
@@ -2709,6 +2708,7 @@ def ue_legacy_jobs(files, parts=64, mains=()):
     (uepak.Keys), and its jobs carry the key: (UE_LEGACY, names, key). An encrypted container (DRAGON BALL Sparking! ZERO: every pakchunk*-Switch.utoc, the index of the pak beside each
     encrypted too) is read with the key that opens that pak, else the first key found, and its jobs carry it: (UE_IO, chunks, key).
     → ([(pak path, rel, (UE_LEGACY, names[, key])) or (TOC path, rel, (UE_IO, chunk indices[, key])), …] in about equal raw sizes, the pak and container paths taken)"""
+    parts = max(1, int(os.environ.get('DM_UE_PARTS', parts)))   # smaller on-device ranges keep each batch's decoded shader results bounded
     key_of = uepak.Keys(mains)
     def key(p):
         try: return key_of(p)
