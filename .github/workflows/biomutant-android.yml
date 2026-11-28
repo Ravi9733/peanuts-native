@@ -20,12 +20,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Android NDK and CMake
+      - uses: actions/setup-java@ddc9e5f1b4c7f4e5c2c2a5d1c4f6c6f4d7e8a9b0 # setup Java 17
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Android NDK, CMake and platform
         run: |
           SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | head -n 1)"
           test -x "${SDKMANAGER}"
           yes | "${SDKMANAGER}" --licenses >/dev/null
-          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1"
+          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
       - name: Configure Biomutant Android host
         run: |
           cmake -S android/host -B "${RUNNER_TEMP}/biomutant-host" -G Ninja \
@@ -37,9 +41,16 @@ jobs:
         run: |
           test -s "${RUNNER_TEMP}/biomutant-host/libnxhost.so"
           file "${RUNNER_TEMP}/biomutant-host/libnxhost.so"
-      - name: Upload host library
+      - name: Build Biomutant Android APK
+        run: |
+          cd android/app
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug -PnxGames=01004BA017CD6000 -PnxApp=biomutant
+      - name: Upload Android APK and host library
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: biomutant-android-arm64-host
-          path: ${{ runner.temp }}/biomutant-host/libnxhost.so
+          name: biomutant-android-arm64-build
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            ${{ runner.temp }}/biomutant-host/libnxhost.so
           if-no-files-found: error
