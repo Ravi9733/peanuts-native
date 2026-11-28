@@ -12,5 +12,6 @@ build	base	base	main=85f5d5ab6187f60289071e09d41163e2	sdk=3ae34e689d7a35f13cbf42
 package	0
 shader_versions	0
 modules	main sdk
+shader_groups	
 romfs_marker	DataNX.forge
 shader_note	Assassin's Creed IV: Black Flag Switch NVN shaders
