@@ -18,7 +18,7 @@ def bnsh_stages(blob):
     counts = {}
     pos = 0
     while True:
-        base = blob.find(b"BNSH\\0\\0\\0\\0", pos)
+        base = blob.find(b"BNSH\0\0\0\0", pos)
         if base < 0:
             break
         pos = base + 8
