@@ -3729,6 +3729,70 @@ def fzlc_shaders(path, label):
     return glslc_shaders(b''.join(parts), label, need=False)
 # PEANUTS(upstream-candidate) end
 
+
+# Ubisoft Scimitar / Anvil Forge archives (AC III Remastered uses v27 LZO1X).
+ANVIL_FORGE = 'Anvil forge'
+
+def forge_jobs(files, parts=64):
+    import forge
+    from romfs import mmap
+    jobs, taken, archives = [], set(), []
+    for p, rel in files:
+        if not p.lower().endswith('.forge'):
+            continue
+        with open(p, 'rb') as f:
+            head = f.read(13)
+            if not forge.is_forge(head):
+                continue
+            taken.add(p)
+            try:
+                ver = forge.version(head, '/' + rel)
+                with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                    entries = forge.entries(data, '/' + rel)
+            except ValueError as e:
+                jobs.append((p, rel, (ANVIL_FORGE, None, str(e))))
+                continue
+            if ver in forge.ANVIL_VERSIONS:
+                entries = sorted(entries)
+            archives.append((p, rel, ver, entries))
+    if not archives:
+        return jobs, taken
+    total = sum(size for _, _, _, entries in archives for _, size, _ in entries)
+    step = max(1, total / max(1, parts))
+    for p, rel, ver, entries in archives:
+        batch, size = [], 0
+        for entry in entries:
+            batch.append(entry); size += entry[1]
+            if size >= step:
+                jobs.append((p, rel, (ANVIL_FORGE, ver, tuple(batch))))
+                batch, size = [], 0
+        if batch:
+            jobs.append((p, rel, (ANVIL_FORGE, ver, tuple(batch))))
+    return jobs, taken
+
+def forge_shaders(path, rel, ver, entries, out):
+    import forge
+    from romfs import mmap
+    if ver != forge.SCIMITAR_LZO_VERSION:
+        print(f'[RED] /{rel}: Forge version {ver} is parsed but shader extraction is not enabled for it', flush=True)
+        return
+    with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        for off, size, name in entries:
+            label = f'/{rel}#SCIMITAR:{off:x}:{name}'
+            blobs = forge.read(data, off, size, None, label, version=ver)
+            for block_index, blob in enumerate(blobs):
+                if b'BNSH\\0\\0\\0\\0' not in blob:
+                    continue
+                found = []
+                scan_blob(blob, f'{label}/block{block_index}', found)
+                counts = collections.Counter(where for where, _, _, _ in found)
+                for where, stage, ctl, code in found:
+                    # AC III's v27 archive stores one stage per BNSH record.
+                    if '#BNSH@' in where and counts[where] == 1:
+                        source, variation = where.rsplit('#var', 1)
+                        where = f'{source}#stage{variation}'
+                    out.append((where, stage, ctl, code))
+
 def scan_file_in(args):
     path, rel = args[:2]
     stem, ext = os.path.splitext(path)
@@ -3741,6 +3805,12 @@ def scan_file_in(args):
                 label = f'/{rel}/{name}'; shaders = glslc_shaders(data, label)
                 if len(shaders) != 1 or shaders[0][1] != VFS3_STAGES[os.path.splitext(name)[1].lower()]: red(f'{label}: VFS3 shader stage mismatch')
                 found.extend(shaders)
+        return rel, uniq_keys(found), var_pairs(found), trees
+    if len(args) > 2 and args[2][0] == ANVIL_FORGE:
+        kind, ver, entries = args[2]
+        if ver is None:
+            red(entries)
+        forge_shaders(path, rel, ver, entries, found)
         return rel, uniq_keys(found), var_pairs(found), trees
     if len(args) > 2 and args[2][0] == b'ARH':   # PEANUTS: ARH1 and ARH2 share archive jobs
         arh_shaders(path, rel, args[2][1], found)
@@ -4615,6 +4685,7 @@ def scan_jobs(files, want=None, mains=(), nros=()):
     """The scan's jobs: (archive ranges, the other files). Each archive kind's index sees every file (a PAK's newest copy of a path, an index beside its data); with
     want, only the jobs of those files are kept, in the full scan's order. nros: the game's runtime NROs (runtime_nros), where Camelot's archive keeps its file table"""
     big = [j for p, r in files for j in (linkdata_jobs(p, r) or [])]   # Three Houses' 6.9 GB DATA1.bin: one job per range of entries, not one read of the whole file
+    fg_jobs, fgs = forge_jobs(files)   # Ubisoft Scimitar / Anvil Forge archives (AC III Remastered v27)
     pak_jobs, paks = kpka_jobs(files)   # Monster Hunter Rise's PAKs: the newest copy of each path, in ranges of entries
     tr_jobs, trp = trpfs_jobs(files, targeted=want is not None)   # PEANUTS: Pokémon Legends: Z-A's Trinity packs (data.trpfs and its index data.trpfd), decoded by the game's own Oodle in the Mac host
     ue_jobs, uep = ue_legacy_jobs(files, mains=mains)   # Unreal paks with inline shaders: DRAGON QUEST XI S's legacy ones (the game's own LZ5 in the Mac host), OCTOPATH TRAVELER II's (Zlib)
@@ -4644,8 +4715,8 @@ def scan_jobs(files, want=None, mains=(), nros=()):
     mv_jobs, mvgls = mvgl_jobs(by_head)   # PEANUTS: Digimon Story Time Stranger's 64-bit MVGL archives
     tt_jobs, tts = ttdat_jobs(by_head)   # PEANUTS: LEGO CITY UNDERCOVER's TT Games DAT archives
     # PEANUTS: Schedule package ranges alongside other split jobs.
-    big += pak_jobs + tr_jobs + ue_jobs + bd_jobs + arc_jobs + pz_jobs + ck_jobs + d3_jobs + cr_jobs + zp_jobs + ah_jobs + fb_jobs + pd_jobs + mv_jobs + tt_jobs   # PEANUTS: + mv_jobs, + tt_jobs
-    files = [(p, r) for p, r in files if not linkdata_jobs(p, r) and p not in paks and p not in trp and p not in uep and p not in ue_paks and p not in bdts and p not in arcs and p not in pkzs and p not in cpks and p not in d3s and p not in cras and p not in zips and p not in arhs and p not in fbs and p not in pdats and p not in mvgls and p not in tts]   # PEANUTS: and mvgls, and tts
+    big += fg_jobs + pak_jobs + tr_jobs + ue_jobs + bd_jobs + arc_jobs + pz_jobs + ck_jobs + d3_jobs + cr_jobs + zp_jobs + ah_jobs + fb_jobs + pd_jobs + mv_jobs + tt_jobs   # PEANUTS: + mv_jobs, + tt_jobs
+    files = [(p, r) for p, r in files if not linkdata_jobs(p, r) and p not in fgs and p not in paks and p not in trp and p not in uep and p not in ue_paks and p not in bdts and p not in arcs and p not in pkzs and p not in cpks and p not in d3s and p not in cras and p not in zips and p not in arhs and p not in fbs and p not in pdats and p not in mvgls and p not in tts]   # PEANUTS: and mvgls, and tts
     if ue_paks:
         print(f'split: excluded {len(ue_paks)} Unreal PAK container(s) from generic file scanning; decoded shader archives are scanned separately', flush=True)
     if want is not None: big, files = [j for j in big if j[1] in want], [f for f in files if f[1] in want]
