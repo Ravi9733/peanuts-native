@@ -27,6 +27,11 @@ The two Unreal PAKs use version 11. The base PAK contains 229,825 entries; the u
 
 The archive directory/index records parse successfully. The base archive reports 16,400 game shader records and 1,548 global shader records; the update reports 15,782 game shader records and 1,531 global shader records.
 
+## Preparation added on this branch
+
+- `dm/gfx/tools/uepak.py` now skips the update PAK's `48` sentinel directory-index entries (the `-0x80000000` offsets that do not point to FPakEntry records).
+- `scripts/prepare_biomutant_android.sh` builds the ARM64 Oodle helper, decodes the Unreal shader archives and generates the shader split tables from the existing extracted update dump in one Termux command. It uses two workers to limit memory pressure.
+
 ## Android work remaining
 
 This is a porting record, **not a supported-game profile**. Do not add guessed memory constants or mark the title supported until these checks pass.
