@@ -51,8 +51,8 @@ def audit(path, sample):
                             for _, control, code in shaders:
                                 if code[:4] == forge.CS_MAGIC:
                                     stage = "cs"
-                                elif code[:4] == forge.GFX_MAGIC and len(code) >= 0x54:
-                                    slot = (int.from_bytes(code[0x50:0x54], "little") >> 10) & 0xF
+                                elif code[:4] == forge.GFX_MAGIC and len(code) >= 0x34:
+                                    slot = (int.from_bytes(code[0x30:0x34], "little") >> 10) & 0xF
                                     stage = {1: "vs", 2: "hs", 3: "ds", 4: "gs", 5: "ps"}.get(slot, f"unknown-{slot}")
                                 else:
                                     stage = "unknown"
