@@ -3,12 +3,57 @@
 import argparse
 import mmap
 import os
+import struct
 import sys
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import forge
+
+
+def bnsh_stages(blob):
+    """Count bounded BNSH stage descriptors in a decoded v27 entry."""
+    stages = ("vs", "hs", "ds", "gs", "ps", "cs")
+    counts = {}
+    pos = 0
+    while True:
+        base = blob.find(b"BNSH\\0\\0\\0\\0", pos)
+        if base < 0:
+            break
+        pos = base + 8
+        if base + 0x84 > len(blob) or blob[base + 0x60:base + 0x64] != b"grsc":
+            continue
+        total = struct.unpack_from("<I", blob, base + 0x1c)[0]
+        nvar, pvar = struct.unpack_from("<IQ", blob, base + 0x7c)
+        if total < 0x84 or base + total > len(blob) or nvar > 100000 or pvar > total:
+            continue
+        for variation in range(nvar):
+            at = base + pvar + 0x40 * variation + 0x10
+            if at + 8 > base + total:
+                break
+            prog = struct.unpack_from("<Q", blob, at)[0]
+            if not prog or prog + 8 + 6 * 8 > total:
+                continue
+            for slot, stage in enumerate(stages):
+                sc = struct.unpack_from("<Q", blob, base + prog + 8 + 8 * slot)[0]
+                if not sc or sc + 0x20 > total:
+                    continue
+                pctl, pcode, ncode, nctl = struct.unpack_from("<QQII", blob, base + sc + 8)
+                if (nctl < 0x24 or ncode == 0 or pctl + nctl > total or
+                        pcode + ncode > total):
+                    continue
+                ctl = blob[base + pctl:base + pctl + nctl]
+                code = blob[base + pcode:base + pcode + ncode]
+                if ctl[:4] != forge.CTL_MAGIC or len(ctl) < 0x24:
+                    continue
+                if stage == "cs":
+                    if code[:4] not in (forge.CS_MAGIC, forge.GFX_MAGIC):
+                        continue
+                elif code[:4] != forge.GFX_MAGIC or len(code) < 0x34:
+                    continue
+                counts[stage] = counts.get(stage, 0) + 1
+    return counts
 
 
 def audit(path, sample):
@@ -44,22 +89,11 @@ def audit(path, sample):
                     block_total += len(chunks)
                     for blob in chunks:
                         decoded_total += len(blob)
-                        shaders, malformed = forge.nvn_shaders(blob)
-                        shader_total += len(shaders)
-                        if shaders:
-                            stages = {}
-                            for _, control, code in shaders:
-                                if code[:4] == forge.CS_MAGIC:
-                                    stage = "cs"
-                                elif code[:4] == forge.GFX_MAGIC and len(code) >= 0x34:
-                                    slot = (int.from_bytes(code[0x30:0x34], "little") >> 10) & 0xF
-                                    stage = {1: "vs", 2: "hs", 3: "ds", 4: "gs", 5: "ps"}.get(slot, f"unknown-{slot}")
-                                else:
-                                    stage = "unknown"
-                                stages[stage] = stages.get(stage, 0) + 1
-                            print(f"  SAMPLE {name!r}: blocks={len(chunks)} decoded={len(blob):,} NVN_shaders={len(shaders)} stages={stages}")
-                        if malformed:
-                            print(f"  SAMPLE NOTE {name!r}: {len(malformed)} control sections without a valid adjacent code area")
+                        stages = bnsh_stages(blob)
+                        count = sum(stages.values())
+                        shader_total += count
+                        if count:
+                            print(f"  SAMPLE {name!r}: blocks={len(chunks)} decoded={len(blob):,} NVN_shaders={count} stages={stages}")
                 except Exception as e:
                     print(f"  SAMPLE ERROR {name!r} offset=0x{off:x} size=0x{size:x}: {type(e).__name__}: {e}")
             print(f"  SAMPLE TOTAL: entries={len(chosen)} blocks={block_total} decoded_bytes={decoded_total:,} NVN_shaders={shader_total}")
