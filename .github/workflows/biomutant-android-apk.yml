@@ -1,0 +1,90 @@
+name: Biomutant Android APK
+
+on:
+  push:
+    branches:
+      - biomutant-android-support
+    paths:
+      - '.github/workflows/biomutant-android-apk.yml'
+      - 'android/**'
+      - 'dm/**'
+      - 'peanuts/scripts/ondevice-stage.sh'
+      - 'peanuts/**'
+      - 'scripts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: biomutant-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build real Android packer + Biomutant APK
+    runs-on: macos-15
+    timeout-minutes: 240
+    env:
+      ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+      MSBuildEnableWorkloadResolver: 'false'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Install native build tools
+        run: |
+          brew install ninja
+          command -v zsh
+          command -v cmake
+          dotnet --version
+          python3 --version
+
+      - name: Build the complete on-device packer stage
+        run: |
+          WORK="$RUNNER_TEMP/biomutant-packer"
+          zsh peanuts/scripts/ondevice-stage.sh "$WORK"
+          test -f "$WORK/stage/lib/libnxpack.so"
+          test -f "$WORK/stage/lib/libdmsh_xlate.so"
+          test -f "$WORK/stage/lib/libSPIRV-Tools-shared.so"
+          test -f "$WORK/stage/python/lib/python3.14/site-packages/lz4/frame/_frame.cpython-314-aarch64-linux-android.so"
+          test -f "$WORK/stage/python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so"
+
+      - name: Build Biomutant-only APK with the real packer
+        working-directory: android/app
+        run: |
+          ./gradlew --no-daemon \
+            -PnxApp=biomutant \
+            -PnxGames=01004BA017CD6000 \
+            -PnxPackStage="$RUNNER_TEMP/biomutant-packer/stage" \
+            apk
+          test -s out/nxnative-android-biomutant.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: biomutant-android-apk
+          path: android/app/out/nxnative-android-biomutant.apk
+          if-no-files-found: error
+          retention-days: 14
