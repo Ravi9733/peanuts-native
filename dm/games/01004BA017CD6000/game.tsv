@@ -1,0 +1,28 @@
+# Biomutant (Switch, update v65536). Android status: bring-up; memory and first boot still need device validation.
+# Unreal Engine shader code archives are in the game's PAK files. The Android packer decodes them from the user's dump.
+# Surveyed update modules: main, subsdk0 (NintendoSDK_movie), sdk. rtld is replaced by the host.
+
+title_id	01004BA017CD6000
+program_id	01004BA017CD6000
+name	Biomutant
+
+# The dump's update is v65536; display version was not present in the NUP survey.
+build	v65536	?	main=4b86fc4fdf7b1a7030d23e7a861e343d	sdk=d5a1029a57d8cd4fdf4eacad87b0cfd0	subsdk0=34577ede441d6dddaa1af845b7869356
+package	v65536
+shader_versions	v65536
+modules	main subsdk0 sdk
+romfs_marker	Biomutant/Content/Paks/Biomutant-Switch.pak
+
+# Switch 4 GB application pool and the surveyed 16 MB NPDM system resource.
+# Unreal's nninitStartup reserves a 62 GB address region; profile_guess's bring-up layout uses a 64 GB alias region.
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x1000000
+# Conservative image allowance from the surveyed module segment totals; refine from the Android host's first boot log.
+mem_used	0x9000000
+
+# Unreal shader code archives: global shader archive first, then game material archives.
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Biomutant Switch Unreal shaders
