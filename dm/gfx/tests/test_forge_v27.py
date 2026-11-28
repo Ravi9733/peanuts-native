@@ -21,6 +21,7 @@ def make_v27(entries):
     out += bytes(header - len(out))
     out += struct.pack("<IIqqII", count, 1, 0, -1, 5000, 1)
     out += bytes(4) + struct.pack("<q", table)
+    out += bytes(4)  # align the first table header at its declared 0x50 offset
     out += struct.pack("<IIqqIIqq", count, 1, index, -1, 0, 4999, names, data_at)
     offsets = []
     cursor = data_at
