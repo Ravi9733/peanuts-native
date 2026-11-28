@@ -60,6 +60,8 @@ final class LibraryScanner {
      *  UNKNOWN: no profile, or the reflective read of its builds failed (never blocks Build; the sheet just has nothing extra to say) */
     enum VersionState { NOT_IN_APP, FILE_GONE, UNSUPPORTED, SUPPORTED_OTHER, RECOMMENDED, UNKNOWN }
     private static final Pattern HEX16 = Pattern.compile("(?<![0-9A-Fa-f])([0-9A-Fa-f]{16})(?![0-9A-Fa-f])");
+    // When the native importer is unavailable, a filename such as Game [TITLEID][v65536].nsp still carries the update version.
+    private static final Pattern FILE_VERSION = Pattern.compile("(?i)(?:\\[v?(\\d{4,})\\]|(?:^|[ _-])v(\\d{4,})(?=$|[ _.-]))");
     private static final Set<String> EXT = new HashSet<>(Arrays.asList(".nsp", ".xci", ".nsz", ".xcz", ".nup"));   // .nsz / .xcz: compressed with nsz (issue #149)
 
     /** One title inside a file or folder: a base, an update or a DLC */
@@ -390,10 +392,18 @@ final class LibraryScanner {
             if (m.find()) {
                 String id = m.group(1).toUpperCase(Locale.ROOT);
                 int kind = id.endsWith("000") ? BASE : id.endsWith("800") ? UPDATE : DLC;
-                out.add(new Source(f, kind, id, baseOf(id, kind), 0, "", ""));
+                out.add(new Source(f, kind, id, baseOf(id, kind), filenameVersion(f.getName()), "", ""));
             }
         }
         return out;
+    }
+
+    /** Explicit version in a conventional dump filename, e.g. [v65536]; 0 means the filename did not say. */
+    static long filenameVersion(String name) {
+        Matcher m = FILE_VERSION.matcher(name == null ? "" : name);
+        if (!m.find()) return 0;
+        try { return Long.parseLong(m.group(1) != null ? m.group(1) : m.group(2)); }
+        catch (NumberFormatException e) { return 0; }
     }
 
     /** The base title ID an update or DLC belongs to, from its own ID: an update clears bit 11; a DLC is base + 0x1000 + n */
