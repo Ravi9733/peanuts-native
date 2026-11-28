@@ -1,6 +1,5 @@
-"""The games an APK carries by default: android/app/gradle.properties' nxGames is every game supported on Android, the profiles whose readiness.tsv has a status row
-(dm/games/README.md "Readiness rows"), so a build made without -PnxGames never lacks one (a player's card once said "Could not prepare" for a game the APK did not have).
-Each listed game has what build.gradle reads of it: game.tsv with build rows, and shader_map.tsv for Prepare's shaders."""
+"""The games an APK carries by default: nxGames is the profiles whose readiness.tsv has a status row.
+A playable profile must ship shader_map.tsv for targeted Prepare; a bring-up profile may omit it and let the on-device packer do a full scan from the dump."""
 import unittest
 from pathlib import Path
 
@@ -15,11 +14,12 @@ def default_games():
 
 
 def android_profiles():
-    out = set()
+    out = {}
     for t in (REPO / 'dm/games').glob('*/readiness.tsv'):
         for line in t.read_text(encoding='utf-8').splitlines():
             c = line.split('\t')
-            if len(c) >= 2 and c[0] == 'status' and c[1].strip() in ('playable', 'bring-up'): out.add(t.parent.name)
+            if len(c) >= 2 and c[0] == 'status' and c[1].strip() in ('playable', 'bring-up'):
+                out[t.parent.name] = c[1].strip()
     return out
 
 
@@ -28,7 +28,8 @@ class Games(unittest.TestCase):
         games = default_games()
         self.assertTrue(games, 'gradle.properties has no nxGames row')
         self.assertEqual(len(games), len(set(games)), 'a game twice in nxGames')
-        self.assertEqual(set(games), android_profiles(), 'nxGames must be the profiles with a readiness.tsv status row')
+        profiles = android_profiles()
+        self.assertEqual(set(games), set(profiles), 'nxGames must be the profiles with a readiness.tsv status row')
         self.assertEqual(games[0], '040074A01BF12000', 'the first (the default game, the self-test\'s host) stays Donkey Kong Bananza')
 
     def test_listed_games_have_what_the_build_reads(self):
@@ -36,7 +37,8 @@ class Games(unittest.TestCase):
             d = REPO / 'dm/games' / g
             self.assertTrue((d / 'game.tsv').is_file(), f'{g}: no game.tsv')
             self.assertTrue(any(l.startswith('build\t') for l in (d / 'game.tsv').read_text(encoding='utf-8').splitlines()), f'{g}: no build row (Prepare checks dumps against them)')
-            self.assertTrue((d / 'shader_map.tsv').is_file(), f'{g}: no shader_map.tsv (Prepare builds its shaders from it)')
+            if profiles[g] == 'playable':
+                self.assertTrue((d / 'shader_map.tsv').is_file(), f'{g}: playable profile has no shader_map.tsv (targeted Prepare needs it)')
 
     def test_no_single_game_default(self):   # the old one-game default (nxGame) is gone: build.gradle reads nxGames
         self.assertNotIn('\nnxGame=', '\n' + PROPS.read_text(encoding='utf-8'))
