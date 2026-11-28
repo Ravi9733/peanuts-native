@@ -351,6 +351,9 @@ public final class GameSheet {
     private LibraryScanner.VersionState chosenVersionState() {
         if (title.supportedBuilds.isEmpty()) return LibraryScanner.VersionState.UNKNOWN;
         long have = chosenUpdate != null ? chosenUpdate.version : (title.base != null ? title.base.version : 0);
+        // The filename-only fallback can identify an update by its title ID but cannot know its CNMT version.
+        // Do not misreport that unknown update as base v0 / an unsupported build.
+        if (chosenUpdate != null && have == 0) return LibraryScanner.VersionState.UNKNOWN;
         if (!title.supportedBuilds.containsKey(have)) return LibraryScanner.VersionState.UNSUPPORTED;
         return have == title.recommendedVersion ? LibraryScanner.VersionState.RECOMMENDED : LibraryScanner.VersionState.SUPPORTED_OTHER;
     }
@@ -361,9 +364,10 @@ public final class GameSheet {
      */
     private void renderVersionRow() {
         LibraryScanner.VersionState vs = chosenVersionState();
-        if (vs == LibraryScanner.VersionState.UNKNOWN || vs == LibraryScanner.VersionState.NOT_IN_APP) return;
+        if (vs == LibraryScanner.VersionState.NOT_IN_APP || title.supportedBuilds.isEmpty()) return;
         long have = chosenUpdate != null ? chosenUpdate.version : (title.base != null ? title.base.version : 0);
-        String haveText = versionText(have) + (title.supportedBuilds.get(have) != null ? " (" + title.supportedBuilds.get(have) + ")" : "");
+        boolean updateUnknown = vs == LibraryScanner.VersionState.UNKNOWN && chosenUpdate != null;
+        String haveText = updateUnknown ? "Update version not detected" : versionText(have) + (title.supportedBuilds.get(have) != null ? " (" + title.supportedBuilds.get(have) + ")" : "");
         String supports = supportedShortText();
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -374,6 +378,7 @@ public final class GameSheet {
         switch (vs) {
             case RECOMMENDED: tint = R.color.bn_leaf; note = "Matches the app's list for this game."; break;
             case SUPPORTED_OTHER: tint = R.color.bn_banana; note = "Supported, but its first build is slower because it looks at every shader. The app's list for this game is for " + recommendedText() + "."; break;
+            case UNKNOWN: tint = R.color.bn_banana; note = "The update was found, but its version is not in the filename. Use a filename containing [v65536] or a dump with updates/65536 so the app can identify it."; break;
             default: tint = R.color.bn_danger; note = "Untested game version. Build anyway may make a game that does not work. Choose another… picks the recommended update."; break;   // UNSUPPORTED
         }
         TextView n = PUi.text(a, note, 13, tint, 600);
