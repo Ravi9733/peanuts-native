@@ -28,7 +28,16 @@ def audit(path, sample):
             for off, size, name in named[:12]:
                 print(f"  NAME {name!r} offset=0x{off:x} size=0x{size:x}")
             # Sample the largest indexed entries first; do not decompress the whole archive.
-            chosen = sorted(rows, key=lambda r: r[1], reverse=True)[:sample]
+            # Prioritize named shader/material/template/effect resources; fill remaining
+            # slots with the largest entries. This tests likely shader-bearing assets,
+            # not only large world/texture payloads.
+            chosen, chosen_offsets = [], set()
+            for entry in named + sorted(rows, key=lambda r: r[1], reverse=True):
+                if entry[0] not in chosen_offsets:
+                    chosen.append(entry)
+                    chosen_offsets.add(entry[0])
+                if len(chosen) >= sample:
+                    break
             decoded_total = shader_total = block_total = 0
             for off, size, name in chosen:
                 try:
