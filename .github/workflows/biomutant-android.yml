@@ -50,7 +50,7 @@ jobs:
       - name: Build the real on-device packer stage
         run: |
           export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/28.2.13676358"
-          zsh android/ondevice/build.sh "${RUNNER_TEMP}/nx-pack-work" all
+          zsh peanuts/scripts/ondevice-stage.sh "${RUNNER_TEMP}/nx-pack-work" all
           test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libnxpack.so"
           test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libdmsh_xlate.so"
           test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libSPIRV-Tools-shared.so"
