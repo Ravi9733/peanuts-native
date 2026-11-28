@@ -116,11 +116,17 @@ def blocks(d, off, size, what='entry', version=31):
 def lzo1x_decoder():
     """Resolve the checked LZO1X decoder only for a compressed v27 chunk."""
     name = ctypes.util.find_library('lzo2')
-    brew = '/opt/homebrew/lib/liblzo2.dylib'
-    if not name and sys.platform == 'darwin' and os.path.isfile(brew):
-        name = brew   # Apple's Python does not search the Apple silicon Homebrew prefix.
+    # Android/Termux often has no ldconfig cache, so find_library() can return
+    # None even when the package's shared object is installed in $PREFIX/lib.
+    candidates = [
+        os.path.join(os.environ.get('PREFIX', ''), 'lib', 'liblzo2.so'),
+        '/data/data/com.termux/files/usr/lib/liblzo2.so',
+        '/opt/homebrew/lib/liblzo2.dylib',
+    ]
+    if not name:
+        name = next((p for p in candidates if p and os.path.isfile(p)), None)
     try:
-        if not name: raise OSError('liblzo2 was not found')
+        if not name: raise OSError('liblzo2 was not found (Termux: pkg install liblzo)')
         decode = ctypes.CDLL(name).lzo1x_decompress_safe
     except (OSError, AttributeError) as e:
         raise ValueError(f'forge version 27 needs liblzo2 (brew install lzo on macOS): {e}') from e
