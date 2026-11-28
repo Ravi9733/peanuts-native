@@ -44,3 +44,26 @@ The Android host is not a standalone `dmhost` process. `GameActivity` calls `Nat
 - Required tests before enabling it: byte-exact parameter persistence/one-shot consumption; truncated file; too-small caller buffer; no `DM_TEMP`; failed relaunch scheduling; preservation of title ID, pack path, save path, and original Activity extras across process restart. Then build and run on Android; macOS results are not Android verification.
 
 This note deliberately records the implementation contract before adding a process-restart path that could otherwise leave the game process half-alive or lose the active pack/session.
+
+## User dump survey — 2026-11-29
+
+The user's extracted base dump was surveyed locally with `scripts/build_ipa_from_nsp.py --survey-only`. The survey completed all three stages (RomFS manifest, code modules, imports vs host hooks) without writing game files. The report is at the user's local path `~/ac4-black-flag-dump/010044700DEB0000_survey/survey.md`; no proprietary game data is committed here.
+
+Verified from that report:
+
+- `main` build ID: `85f5d5ab6187f60289071e09d41163e2`; `sdk`: `3ae34e689d7a35f13cbf42bfd672af8b`; `rtld`: `285183cac95179371cc22cec3723f882`.
+- SDK component/version: `8_2_0` (`NintendoSDK_NVN`, `gfx`, `libcurl`, `libz`, `nnSdk`); main imports NVN and contains Havok and Wwise markers.
+- NPDM program ID matches `010044700DEB0000`; declared system resource is 0 MB.
+- RomFS: 120 files, 10.95 GB; 28 `.forge`, 15 `.pck`, 65 `.bik`, 10 `.bk2`, one `.txt`, one `.lang`. The report counted 15 Wwise PCK headers (2.67 GB).
+- Instruction census: main 11,066,561 AArch64 instructions decoded (443 undecodable words); sdk 1,376,579 (273 undecodable words). Main has 75 SVC #0x26 sites; sdk contains a broader SVC-number set. Both modules use x18 extensively.
+- Import census: 607 main imports are new-only relative to the comparison game's imports. The report lists 1,199 host HLE hooks and 798 names present in the new game's SDK exports; this is a census, not proof that all 607 imports are unsupported.
+- No top-level BNSH/BAHS headers were found. Shader payloads still need locating inside Forge/container data or the code modules; do not create a shader map from guesses.
+- Provisional profile guess: modules `main sdk`, `mem_reserve=0x100000000`, `mem_alias=0x10000000`, `mem_stack=0x10000000`, `app_pool=0xCD500000`, `sys_resource=0`. These are survey-derived starting values, not a validated game profile or Android memory proof.
+
+## Survey-driven next work
+
+1. Audit the SDK 8.2 NVN ABI against the exact SDK 8 headers/layouts before using the host's SDK 16 object sizes. Add compile-time size guards and focused tests where source/header evidence is available; do not change global layouts based only on the SDK number.
+2. Implement and test the Android whole-process collection-shell restart bridge described above. The bridge must persist and consume the launch parameter byte-exactly and fail closed. Do not re-enter `nxhost_main` in the same process.
+3. Locate and decode the game's shader records in the 28 Forge archives and/or module data. Keep the upstream shader profile and its 326 file-derived programs as a reference only until the local dump is matched.
+4. Add a base-v0 game profile only after build IDs, shader keys/pairs, module list, and memory settings are validated against this dump.
+5. Run Android build and device bring-up only after the above gates; this survey is not evidence of a bootable or playable APK.
