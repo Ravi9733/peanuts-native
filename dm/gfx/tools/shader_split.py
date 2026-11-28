@@ -4047,7 +4047,7 @@ def dumped_shaders(d):
     for nm in sorted(f for f in os.listdir(d) if f.endswith('.ctl')):
         key_name = nm[:-4].removeprefix('SetShaders-')
         where = f'/shdump/{key_name}#RAW@0x0'
-        cp = os.path.join(d, key_name + '.code')
+        cp = os.path.join(d, nm[:-4] + '.code')
         if not os.path.isfile(cp):
             red(f'{where} has no .code beside it (an interrupted dump)')
         ctl = open(os.path.join(d, nm), 'rb').read()
@@ -4771,7 +4771,11 @@ def write_outputs(t, pkg, mapout, factsout, pairsout, psopairsout):
         with open(sel, 'w', encoding='utf-8', newline='\n') as f: f.write(''.join(k + '\n' for k in sorted(KEEP)))
     elif os.path.exists(sel): os.unlink(sel)
     if KEEP is not None: print(f'package: the code of {kept:,} of {len(t["rows"]):,} shaders (DM_SPLIT_SELECTED: the profile\'s shader_seen.tsv and their pixel shaders); the others are empty records', flush=True)
-    for path, text in ((mapout, t['map']), (factsout, t['facts']), (pairsout, t['pairs']), (psopairsout, t['pso']), (os.environ.get('DM_SPLIT_FILES'), t['files'])):
+    pso_text = t['pso']
+    if psopairsout:
+        extra = sorted(manual_pairs() - {tuple(line.split()) for line in pso_text.splitlines() if line and not line.startswith('#')})
+        if extra: pso_text += ''.join(f'{a}\\t{b}\\n' for a, b in extra)
+    for path, text in ((mapout, t['map']), (factsout, t['facts']), (pairsout, t['pairs']), (psopairsout, pso_text), (os.environ.get('DM_SPLIT_FILES'), t['files'])):
         if path:
             with open(path, 'w', encoding='utf-8', newline='\n') as f: f.write(text)   # the same bytes on every system (Windows: no CR LF, no cp1252)
     print(t['summary'] + (f'; variation pairs {t["npairs"]}' if pairsout else ''))
