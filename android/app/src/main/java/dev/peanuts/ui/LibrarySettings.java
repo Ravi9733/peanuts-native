@@ -503,7 +503,17 @@ public final class LibrarySettings {
         String local = Upstream.documentToPath(u);
         if (local != null && new File(local).isFile()) {
             PeanutsPrefs.firmwareDir(a, local);
-            extractFonts(a, local, null);
+            // A local ZIP is opened by the native importer through its filesystem path, just like an extracted
+            // firmware folder. On Android 11+ that path needs All files access. The folder picker asks for it
+            // below, but this early return used to skip the permission request and leave Build blocked.
+            if (Environment.isExternalStorageManager()) {
+                extractFonts(a, local, null);
+            } else {
+                firmwareTried = null;
+                fontsState = "Waiting for file access: allow All files access for the app, and the firmware is read.";
+                refreshRows();
+                askAccess(a, "The app needs All files access to read " + local + ". Allow it, then come back.");
+            }
             return;
         }
         fontsState = "Copying the firmware zip…";
