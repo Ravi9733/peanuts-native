@@ -9,7 +9,6 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import forge
-import shader_split
 
 
 def audit(path, sample):
@@ -45,14 +44,22 @@ def audit(path, sample):
                     block_total += len(chunks)
                     for blob in chunks:
                         decoded_total += len(blob)
-                        shaders = []
-                        shader_split.scan_blob(blob, f"/{path.name}#{name}/block", shaders)
+                        shaders, malformed = forge.nvn_shaders(blob)
                         shader_total += len(shaders)
                         if shaders:
                             stages = {}
-                            for _, stage, _, _ in shaders:
+                            for _, control, code in shaders:
+                                if code[:4] == forge.CS_MAGIC:
+                                    stage = "cs"
+                                elif code[:4] == forge.GFX_MAGIC and len(code) >= 0x54:
+                                    slot = (int.from_bytes(code[0x50:0x54], "little") >> 10) & 0xF
+                                    stage = {1: "vs", 2: "hs", 3: "ds", 4: "gs", 5: "ps"}.get(slot, f"unknown-{slot}")
+                                else:
+                                    stage = "unknown"
                                 stages[stage] = stages.get(stage, 0) + 1
-                            print(f"  SAMPLE {name!r}: blocks={len(chunks)} decoded={len(blob):,} BNSH_shaders={len(shaders)} stages={stages}")
+                            print(f"  SAMPLE {name!r}: blocks={len(chunks)} decoded={len(blob):,} NVN_shaders={len(shaders)} stages={stages}")
+                        if malformed:
+                            print(f"  SAMPLE NOTE {name!r}: {len(malformed)} control sections without a valid adjacent code area")
                 except Exception as e:
                     print(f"  SAMPLE ERROR {name!r} offset=0x{off:x} size=0x{size:x}: {type(e).__name__}: {e}")
             print(f"  SAMPLE TOTAL: entries={len(chosen)} blocks={block_total} decoded_bytes={decoded_total:,} NVN_shaders={shader_total}")
