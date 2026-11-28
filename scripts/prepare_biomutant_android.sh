@@ -14,6 +14,7 @@ MAIN="$EXEFS/main"
 PROFILE_ROOT="$FULL/${ID}_build/profile"
 PROFILE="$PROFILE_ROOT/$ID"
 WORK="$HOME/storage/shared/Download/Biomutant-Work/Biomutant-Android-Prep"
+LOG="$WORK/biomutant-android-prep.log"
 UE_SHADERS="$FULL/updates/$VER/ue_shaders"
 PKG="$WORK/shader-pkg"
 OOZ="$WORK/unoodle"
@@ -30,6 +31,9 @@ command -v patch >/dev/null 2>&1 || fail "Termux patch utility is missing."
 python -c 'import lz4.block; from backports import zstd' 2>/dev/null || fail "Python needs the already-used lz4 and backports.zstd packages."
 
 mkdir -p "$WORK"
+exec > >(tee -a "$LOG") 2>&1
+printf "\n===== Biomutant Android prep started: %s =====\n" "$(date)"
+printf "Log file: %s\n" "$LOG"
 printf '\n[1/3] Building the Oodle helper for this ARM64 phone...\n'
 bash "$ROOT/dm/third_party/ooz/build.sh" "$OOZ" clang++
 
