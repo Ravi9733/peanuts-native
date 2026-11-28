@@ -3781,7 +3781,7 @@ def forge_shaders(path, rel, ver, entries, out):
             label = f'/{rel}#SCIMITAR:{off:x}:{name}'
             blobs = forge.read(data, off, size, None, label, version=ver)
             for block_index, blob in enumerate(blobs):
-                if b'BNSH\\0\\0\\0\\0' not in blob:
+                if b'BNSH\0\0\0\0' not in blob:
                     continue
                 found = []
                 scan_blob(blob, f'{label}/block{block_index}', found)
