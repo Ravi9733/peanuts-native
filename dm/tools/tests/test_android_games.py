@@ -33,6 +33,7 @@ class Games(unittest.TestCase):
         self.assertEqual(games[0], '040074A01BF12000', 'the first (the default game, the self-test\'s host) stays Donkey Kong Bananza')
 
     def test_listed_games_have_what_the_build_reads(self):
+        profiles = android_profiles()
         for g in default_games():
             d = REPO / 'dm/games' / g
             self.assertTrue((d / 'game.tsv').is_file(), f'{g}: no game.tsv')
