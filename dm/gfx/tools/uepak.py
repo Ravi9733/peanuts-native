@@ -282,7 +282,10 @@ class Pak:
         d = R(self.read_at(doff, dsz, enc), what=f'{path}: the directory index'); self.files = {}
         for _ in range(d.take('<i')):
             dn = d.fstr()
-            for _ in range(d.take('<i')): fn = d.fstr(); self.files[(dn + fn).lstrip('/')] = d.take('<i')
+            for _ in range(d.take('<i')):
+                fn = d.fstr(); entry = d.take('<i')
+                if entry == -0x80000000: continue   # Biomutant's update pak has sentinel directory-index entries with no FPakEntry
+                self.files[(dn + fn).lstrip('/')] = entry
     def read_at(self, off, n, enc):
         if enc and not self.key: raise ValueError(f'{self.path}: {n:#x} encrypted bytes at {off:#x} and no key was given')
         b = read_range(self.f, off, (n + 15) & ~15 if enc else n, self.path)
