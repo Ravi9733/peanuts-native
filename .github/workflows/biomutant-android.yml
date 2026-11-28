@@ -20,12 +20,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
       - name: Install Android NDK and CMake
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+          SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | head -n 1)"
+          test -x "${SDKMANAGER}"
+          yes | "${SDKMANAGER}" --licenses >/dev/null
+          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Configure Biomutant Android host
         run: |
           cmake -S android/host -B "${RUNNER_TEMP}/biomutant-host" -G Ninja \
