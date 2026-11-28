@@ -40,7 +40,7 @@ mkdir -p "$WORK"
 exec > >(tee -a "$LOG") 2>&1
 printf "\n===== Biomutant Android prep started: %s =====\n" "$(date)"
 printf "Log file: %s\n" "$LOG"
-printf '\n[1/3] Building the Oodle helper for this ARM64 phone...\n'
+printf '\n[1/4] Building the Oodle helper for this ARM64 phone...\n'
 bash "$ROOT/dm/third_party/ooz/build.sh" "$OOZ" clang++
 
 printf '\n[2/4] Decoding BASE and UPDATE Unreal shader archives...\n'
@@ -57,6 +57,8 @@ for label, romfs, main, out in (
     ue_ondevice.decode(romfs, main, out)
 
 os.makedirs(combined, exist_ok=True)
+for stale in glob.glob(os.path.join(combined, "*.ushaderbytecode")):
+    os.remove(stale)
 count = 0
 for label, folder in (("base", base_out), ("update", update_out)):
     for src in sorted(glob.glob(os.path.join(folder, "*.ushaderbytecode"))):
@@ -77,8 +79,8 @@ DM_GAME="$ID" DM_GAMES_DIR="$PROFILE_ROOT" DM_GAMES_FIRST=1 DM_UE_SHADERS="$UE_S
   "$PROFILE/shader_pairs.tsv" "$PROFILE/pso_pairs.tsv"
 
 COUNT="$(grep -c $'^[^#].*\.bin\t' "$PROFILE/shader_map.tsv" || true)"
-[ "${COUNT:-0}" -gt 0 ] || fail "Shader scan produced no shader_map entries; no profile was committed."
+[ "${COUNT:-0}" -gt 0 ] || fail "Shader scan produced no shader_map entries; stopping before packaging."
 printf '\n[4/4] BASE + UPDATE shader scan complete.\n'
 printf '\nSUCCESS: Biomutant union shader map generated (%s shader records).\n' "$COUNT"
 printf 'Profile tables: %s\nShader package: %s\nBase UE archives: %s\nUpdate UE archives: %s\nCombined UE archives: %s\n' "$PROFILE" "$PKG" "$BASE_UE_SHADERS" "$UPDATE_UE_SHADERS" "$UE_SHADERS"
-printf '\nThis prepares the union shader inputs only; Android game boot still needs the title profile integrated into the Peanuts APK.\n'
+printf '\nThis prepares the union shader inputs only; the Android APK still needs a successful build and on-device boot validation.\n'
