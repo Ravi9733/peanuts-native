@@ -9,6 +9,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import forge
+import shader_split
 
 
 def audit(path, sample):
@@ -35,10 +36,14 @@ def audit(path, sample):
                     block_total += len(chunks)
                     for blob in chunks:
                         decoded_total += len(blob)
-                        shaders, bad = forge.nvn_shaders(blob)
+                        shaders = []
+                        shader_split.scan_blob(blob, f"/{path.name}#{name}/block", shaders)
                         shader_total += len(shaders)
-                        if shaders or bad:
-                            print(f"  SAMPLE {name!r}: blocks={len(chunks)} decoded={len(blob):,} NVN_shaders={len(shaders)} malformed_candidates={len(bad)}")
+                        if shaders:
+                            stages = {}
+                            for _, stage, _, _ in shaders:
+                                stages[stage] = stages.get(stage, 0) + 1
+                            print(f"  SAMPLE {name!r}: blocks={len(chunks)} decoded={len(blob):,} BNSH_shaders={len(shaders)} stages={stages}")
                 except Exception as e:
                     print(f"  SAMPLE ERROR {name!r} offset=0x{off:x} size=0x{size:x}: {type(e).__name__}: {e}")
             print(f"  SAMPLE TOTAL: entries={len(chosen)} blocks={block_total} decoded_bytes={decoded_total:,} NVN_shaders={shader_total}")
