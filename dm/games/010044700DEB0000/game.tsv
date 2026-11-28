@@ -1,8 +1,7 @@
 # Assassin's Creed IV: Black Flag (Switch base game).
-# Surveyed from the user's extracted NSP: title ID, main/SDK/RTLD build IDs, SDK 8.2.0,
-# and Scimitar v27 RomFS archives. Runtime memory reservations and Android bring-up
-# constants are intentionally omitted until the executable segments and first boot
-# are measured on device; do not copy another game's values here.
+# Profile values derived from the extracted ExeFS/RomFS using dm/games/profile_guess.py.
+# Memory layout follows the game's observed heap API and the 4 GB Switch application pool.
+# Android NVN compatibility and runtime memory use still require device validation.
 
 title_id	010044700DEB0000
 program_id	010044700DEB0000
@@ -12,6 +11,12 @@ build	base	base	main=85f5d5ab6187f60289071e09d41163e2	sdk=3ae34e689d7a35f13cbf42
 package	0
 shader_versions	0
 modules	main sdk
-shader_groups	
+
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x0
+
 romfs_marker	DataNX.forge
-shader_note	Assassin's Creed IV: Black Flag Switch NVN shaders
+shader_note	Assassin's Creed IV Black Flag Switch NVN shaders
