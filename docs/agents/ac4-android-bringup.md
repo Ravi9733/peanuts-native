@@ -79,3 +79,16 @@ python dm/gfx/tools/forge_probe.py "/path/to/extracted/romfs" > "$HOME/ac4-forge
 ```
 
 The scanner and its synthetic tests were added in commits `c670a4e` and `bf10d3d`. The synthetic signature/offset and empty-file checks were exercised in the development environment; the scanner has not yet been run against the user's 10.95 GB dump. It uses read-only memory mapping and does not alter game files.
+
+
+## Black Flag Forge v27 shader extraction integration
+
+The actual Black Flag RomFS scan reported 28 Forge archives; the inspected archive headers identify the Scimitar format as version 27 (scimitar magic, little-endian version 27). The shader splitter now indexes these archives through dm/gfx/tools/forge.py and schedules indexed entry ranges through forge_jobs. For v27, each entry's LZO1X blocks are decoded and the resulting data is passed through the existing recursive BNSH scanner. This is the AC III Remastered v27 path; it does not attempt to interpret raw BNSH signature offsets as entry boundaries.
+
+Run the focused parser regression test with:
+
+```sh
+python -m unittest dm/gfx/tests/test_forge_v27.py
+```
+
+The v27 decoder uses the system liblzo2 through ctypes for compressed chunks. Chunks whose stored and decoded lengths are equal are read without a decoder. This integration is source-level only until the focused test and the full shader split are run against the user's extracted RomFS; it is not an APK or a device-tested build.
