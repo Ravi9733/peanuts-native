@@ -33,3 +33,14 @@ References:
 5. Only claim a playable build after booting through the collection shell into Black Flag and verifying rendered gameplay, audio, controls, and stability.
 
 Biomutant remains on its existing branch and is not modified by this work.
+
+## Android launcher-transition design constraint
+
+The Android host is not a standalone `dmhost` process. `GameActivity` calls `Native.start`, and `android/app/src/main/cpp/nxlaunch.c` starts `nxhost_main` on a detached 8 MiB pthread in the existing app process. `Native.start` is one-shot (`g_started` is atomic), and the host libraries keep process-global state. Therefore:
+
+- Do **not** port the upstream macOS `_NSGetExecutablePath` / `execv` implementation into Android. Replacing the app process image would discard the Android runtime and Activity; simply re-running `nxhost_main` in-process is also invalid because the guest, loader, Vulkan and audio state are not reset and `Native.start` rejects a second start.
+- The Android transition must be a coordinated **whole-app-process restart**: persist the launch-parameter bytes under the current `DM_TEMP`, arrange a relaunch of the same `GameActivity` with the original Intent/extras from the Android UI layer, then terminate the old process. The new process consumes the one-shot parameter file in `TryPopLaunchParameter` before continuing.
+- Keep this behind an explicit Android launcher bridge. The host-side `ExecuteProgram` hook must fail closed (log and return) if the bridge cannot schedule the restart or if the parameter file cannot be written. Non-zero program indices must retain the existing unsupported-program behaviour.
+- Required tests before enabling it: byte-exact parameter persistence/one-shot consumption; truncated file; too-small caller buffer; no `DM_TEMP`; failed relaunch scheduling; preservation of title ID, pack path, save path, and original Activity extras across process restart. Then build and run on Android; macOS results are not Android verification.
+
+This note deliberately records the implementation contract before adding a process-restart path that could otherwise leave the game process half-alive or lose the active pack/session.
