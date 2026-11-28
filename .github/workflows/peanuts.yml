@@ -5,7 +5,7 @@ name: peanuts
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, biomutant-android-support]
   workflow_dispatch:
 
 permissions:
