@@ -1,0 +1,16 @@
+# Assassin's Creed IV: Black Flag (Switch base game).
+# Surveyed from the user's extracted NSP: title ID, main/SDK/RTLD build IDs, SDK 8.2.0,
+# and Scimitar v27 RomFS archives. Runtime memory reservations and Android bring-up
+# constants are intentionally omitted until the executable segments and first boot
+# are measured on device; do not copy another game's values here.
+
+title_id	010044700DEB0000
+program_id	010044700DEB0000
+name	Assassin's Creed IV: Black Flag
+
+build	base	1.0.0	main=85f5d5ab6187f60289071e09d41163e2	sdk=3ae34e689d7a35f13cbf42bfd672af8b	rtld=285183cac95179371cc22cec3723f882
+package	0
+shader_versions	0
+modules	main sdk
+romfs_marker	DataNX.forge
+shader_note	Assassin's Creed IV: Black Flag Switch NVN shaders
