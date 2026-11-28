@@ -4603,7 +4603,10 @@ def scan_jobs(files, want=None, mains=(), nros=()):
     # PEANUTS: Schedule package ranges alongside other split jobs.
     big += pak_jobs + tr_jobs + ue_jobs + bd_jobs + arc_jobs + pz_jobs + ck_jobs + d3_jobs + cr_jobs + zp_jobs + ah_jobs + fb_jobs + pd_jobs + mv_jobs + tt_jobs   # PEANUTS: + mv_jobs, + tt_jobs
     files = [(p, r) for p, r in files if not linkdata_jobs(p, r) and p not in paks and p not in trp and p not in uep and p not in ue_paks and p not in bdts and p not in arcs and p not in pkzs and p not in cpks and p not in d3s and p not in cras and p not in zips and p not in arhs and p not in fbs and p not in pdats and p not in mvgls and p not in tts]   # PEANUTS: and mvgls, and tts
+    if ue_paks:
+        print(f'split: excluded {len(ue_paks)} Unreal PAK container(s) from generic file scanning; decoded shader archives are scanned separately', flush=True)
     if want is not None: big, files = [j for j in big if j[1] in want], [f for f in files if f[1] in want]
+    print(f'split: scheduled {len(big)} archive job(s) and {len(files)} plain file(s)', flush=True)
     return big, files
 
 def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=False, direct=None):   # PEANUTS: direct= on-device split support (see file header)
