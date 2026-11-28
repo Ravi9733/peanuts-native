@@ -10,7 +10,7 @@
 
 ## Status
 
-<badge>Android bring-up</badge>
+**Status: Android bring-up**
 
 The profile and generic-host registration are present, but no successful Android boot, rendered frame, audio session, or gameplay session has been verified. Treat the profile as provisional. First boot logs must be used to refine `mem_used`, any Unreal runtime settings, and any game-specific NSO patches. Do not advertise this as playable yet.
 
