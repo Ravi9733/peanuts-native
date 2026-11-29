@@ -23,5 +23,6 @@ app_pool	0xCD500000
 sys_resource	0x1400000
 
 # The global cache is in the pak; cooked material shader maps are in the main IoStore.
+
 shader_groups	GlobalShaderCache-=global StarOverdrive-Switch.utoc#=game
-shader_note	Star Overdrive UE4 NVN shaders: global cache in pak, material shaders in IoStore
+shader_note	Star Overdrive UE4 NVN shaders: global cache in pak, cooked material shaders in IoStore
