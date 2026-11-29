@@ -2,27 +2,35 @@
 
 Base title ID: `010047E01EA24000`
 Update title ID: `010047E01EA24800`
-User-provided update package: `v1.0.7`
+User-reported update version: `v1.0.7` (`458752`)
 
 ## Status
 
-**Provisional base profile added; not supported or validated.** This is a bring-up profile, not a playable release.
+**Base-build shader source routing is now registered; the title is not yet supported or validated.**
 
-`game.tsv` now registers the surveyed base build IDs, module order, RomFS marker and 20 MB NPDM system resource. Memory-region values follow the repository's existing Unreal virtual-address bring-up layout; final memory sizing still requires rewritten-module and Android runtime logs. The profile does not register update v1.0.7, shader groups, executable patches, shader tables or Vulkan prewarm data.
+The base profile records the surveyed module build IDs, module order, RomFS marker and 20 MB NPDM system resource. It also routes `GlobalShaderCache-` records to the global shader group and the main `StarOverdrive-Switch.utoc` cooked packages to the game shader group. These group rules follow the observed PAK/IoStore layout; they do not assert that the shader payloads have been decoded or accepted.
 
-Do not add this title to the shipped games catalog or label it playable before Android boot and in-game rendering tests pass.
+## Confirmed base dump evidence
 
-## Current evidence and next work
+- Unreal Engine 4 using NVN; SDK `17_5_0`.
+- Main build ID: `a4098da7ab77a165d4a6a8b91a25efc1`.
+- `subsdk0`: `788e548d346186f491ba349a0238cafd`; SDK: `849bbf194a39b4092420bfebf4e97323`.
+- Main PAK contains `Engine/GlobalShaderCache-SP_GLSL_SWITCH_MOBILE.bin`.
+- Main IoStore contains 9,521 export-bundle chunks; 7,857 chunks touch Oodle-compressed blocks.
+- The five runtime NRO/NRR pairs are EOSSDK, kitt, kitt_data_eos, kitt_support and kitt_webkit.
 
-The base dump has been surveyed. See [INPUT_ASSESSMENT.md](INPUT_ASSESSMENT.md) for module IDs, IoStore inventory, Oodle block counts and compatibility risks.
+## Implemented in the profile
 
-The main IoStore contains 9,521 export-bundle chunks; 7,857 chunks reference Oodle-compressed blocks (66,038 blocks in total). This confirms that the existing `ue_io_shaders()` route will need the title's Android host Oodle worker. It does not yet prove that the decoded payloads contain shader records recognized by `ue_inline_shaders()`.
+`shader_groups` now maps `GlobalShaderCache-` to `global` and `StarOverdrive-Switch.utoc#` to `game`. The existing `ue_legacy_jobs()` route scans the PAK global cache and IoStore export bundles; `ue_legacy_shaders()` and `ue_io_shaders()` pass Oodle blocks to the shared `shader_split.oodle()` decoder. On Android, that decoder can use the title host through the `DM_UE_HOST`, `DM_UE_HOST_LIB` and `DM_UE_MODULES` environment set by PackService.
 
-Next gates:
-1. Validate the new profile with `game.py header` and the runtime-profile generator.
-2. Run the shader split through the Android PackService so `DM_UE_HOST`, `DM_UE_HOST_LIB`, `DM_UE_MODULES` and the generic/per-title profile environment are configured as designed.
-3. Confirm LSLG shader records are found in decoded IoStore export bundles; identify global/game shader grouping from actual container names.
-4. Audit SDK 17 NVN and the five runtime NRO/NRR modules.
-5. Add only build-specific patches supported by logs, then build and test title/menu and an in-game scene on Android.
+## Remaining validation gates
 
-The base and update NSP files are user-owned inputs and are not committed to this repository.
+1. Build/rewrite the base modules and produce the title host library/pack required by PackService.
+2. Run the split on-device and confirm the Oodle host successfully decodes the PAK cache and IoStore blocks.
+3. Confirm the decoded shader records pass the existing LSLG/NVN validation; adjust the reader only from actual failing payload evidence.
+4. Audit SDK 17 NVN layouts, services and unimplemented imports against runtime logs.
+5. Verify NRO/NRR registration and `nn::ro` loading.
+6. Register update v1.0.7 only after its own extracted ExeFS/RomFS build IDs are surveyed.
+7. Build the Android app and validate boot, title/menu and an in-game scene on the target device.
+
+The base/update game files are user-owned inputs and are not committed to this repository. Do not label the title playable or add it to the supported-games catalog until the Android in-game test passes.
