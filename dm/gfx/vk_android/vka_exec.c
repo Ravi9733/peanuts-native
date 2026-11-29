@@ -1,8 +1,9 @@
 // The occlusion queries (vka_oq_*, oq_*) follow Swap2-Native's: Copyright (c) 2026 Swap2-Native contributors, MIT (LICENSE).
-// The command replay: hle_nvn.c records the game's NVN commands into the game's own command memory (nvn_obj.h records); a submission replays its handles here into one
-// Vulkan command buffer (mtl_sub_begin → mtl_exec per handle → mtl_sub_commit), as nvn_mtl.m does into Metal. This milestone covers what a first frame needs: render targets,
-// colour / depth-stencil / texture clears, buffer and texture copies, inline updates and fills, barriers, events, counters and fences. Draws and dispatches log once and are skipped
-// until the shader side lands. Every transfer op is followed by a full memory barrier: correct, not fast
+// The Android command replay: hle_nvn.c records NVN commands in the game's command memory (nvn_obj.h); this file replays them into Vulkan. Resource, clear, copy, sync and
+// event operations are handled here. OP_DRAW / OP_DRAW_IDX call vka_draw.c, which resolves NVN programs through vka_shader.c and records Vulkan graphics pipelines and draws;
+// OP_DISPATCH calls vka_dispatch.c. This is a real draw path, not a clear/copy/present-only stub. Unsupported operations (currently including OP_DRAW_TEX) are reported at runtime
+// and may be skipped. Star Overdrive still needs its own shader-library, SDK 17 NVN/HLE, runtime NRO and device-scene validation before it can be called supported.
+// Transfer operations use conservative full memory barriers: correct, not fast.
 #if defined(__ANDROID__)
 #include "vka.h"
 #include "../nvn/nvn_mtl.h"
