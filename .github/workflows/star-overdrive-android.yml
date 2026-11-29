@@ -1,4 +1,4 @@
-name: Star Overdrive Android bring-up
+name: Star Overdrive Android native build
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     paths:
       - "android/**"
       - "dm/**"
-      - "docs/**"
+      - "peanuts/**"
       - "scripts/**"
       - ".github/workflows/star-overdrive-android.yml"
   workflow_dispatch:
@@ -15,43 +15,80 @@ on:
 permissions:
   contents: read
 
-jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - name: Check out bring-up branch
-        uses: actions/checkout@v4
+concurrency:
+  group: star-overdrive-android-native-${{ github.ref }}
+  cancel-in-progress: true
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+jobs:
+  star-overdrive-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: 17
 
-      - name: Install Android build components
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Android NDK, CMake, platform and zsh
         run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y zsh
+          SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "${SDKMANAGER}"
+          yes | "${SDKMANAGER}" --licenses >/dev/null
+          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "${GITHUB_ENV}"
 
-      - name: Build Star Overdrive bring-up APK
+      - name: Configure Star Overdrive Android host
+        run: |
+          cmake -S android/host -B "${RUNNER_TEMP}/star-overdrive-host" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=33 -DGAME=010047E01EA24000
+
+      - name: Build Star Overdrive native host
+        run: |
+          cmake --build "${RUNNER_TEMP}/star-overdrive-host" --parallel 4
+          test -s "${RUNNER_TEMP}/star-overdrive-host/libnxhost.so"
+          file "${RUNNER_TEMP}/star-overdrive-host/libnxhost.so"
+
+      - name: Build the real on-device packer stage
+        run: |
+          zsh peanuts/scripts/ondevice-stage.sh "${RUNNER_TEMP}/nx-pack-work" all
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libnxpack.so"
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libdmsh_xlate.so"
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libSPIRV-Tools-shared.so"
+          test -s "${RUNNER_TEMP}/nx-pack-work/stage/python/bin/nxpack_worker"
+
+      - name: Build Star Overdrive Android APK
         working-directory: android/app
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon \
-            -PnxGames=010047E01EA24000 \
-            -PnxApp=staroverdrive \
-            -PnxPackEngine=fake \
-            -PnxLsfg=false \
-            apk
+          ./gradlew --no-daemon assembleDebug \
+            -PnxGames=010047E01EA24000 -PnxApp=staroverdrive \
+            '-PnxLabel=Peanuts Native Star Overdrive' \
+            -PnxPackStage="${RUNNER_TEMP}/nx-pack-work/stage" -PnxLsfg=false
 
-      - name: Upload bring-up APK
+      - name: Verify APK and native payload
+        run: |
+          APK="$(find android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          test -n "${APK}" && test -s "${APK}"
+          unzip -l "${APK}" | grep -E 'libnxhost_010047E01EA24000.so|libnxpack.so|libdmsh_xlate.so|libSPIRV-Tools-shared.so|python.zip'
+          mkdir -p "${RUNNER_TEMP}/verified"
+          cp "${APK}" "${RUNNER_TEMP}/verified/Peanuts-Native-Star-Overdrive-debug.apk"
+          cp "${RUNNER_TEMP}/star-overdrive-host/libnxhost.so" "${RUNNER_TEMP}/verified/libnxhost-star-overdrive-validation.so"
+
+      - name: Upload Star Overdrive native build
         uses: actions/upload-artifact@v4
         with:
-          name: star-overdrive-android-bringup
-          path: android/app/out/nxnative-android-staroverdrive.apk
+          name: star-overdrive-android-native-arm64
+          path: ${{ runner.temp }}/verified/*
           if-no-files-found: error
           retention-days: 14
