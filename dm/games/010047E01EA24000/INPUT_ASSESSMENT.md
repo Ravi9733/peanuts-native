@@ -2,35 +2,66 @@
 
 Base title ID: `010047E01EA24000`  
 Update title ID: `010047E01EA24800`  
-User-provided update version: `458752` (hex `0x70000`, reported as v1.0.7 by the user)
+User-provided update version: `458752` (hex `0x70000`, reported as v1.0.7)
 
-## What the repository can consume
+## Confirmed base dump
 
-The automatic survey in `scripts/build_ipa_from_nsp.py` requires an extracted dump folder. The expected flattened layout is:
+The base dump is available in the repository's flattened layout:
 
 ```
-<dump>/
-  base/exefs/
-  base/romfs/
-  updates/458752/exefs/
-  updates/458752/romfs/
+base/
+  exefs/
+    main
+    main.npdm
+    rtld
+    sdk
+    subsdk0
+  romfs/
+    StarOverdrive/Content/Paks/
+    Engine/Content/
+    nro/
 ```
 
-The update RomFS must be the complete RomFS snapshot for that update, not a delta patch. The update's ExeFS may be absent if that update reuses the base executable; the packer resolves that case from the base.
+The survey completed successfully with `--survey-only`. It reports:
 
-The repository's `scripts/nsp_extract.py` is deliberately limited to NSP-Box plaintext NSPs (PFS0 with unsigned, unencrypted NCAs). It explicitly refuses encrypted retail NCAs and delta/patch content. It does not accept prod.keys and is not a retail NSP decryptor. Therefore, the user's two NSP files must not be assumed extractable by this script.
+- Main build ID: `a4098da7ab77a165d4a6a8b91a25efc1`
+- SDK: `17_5_0` (components include NintendoSDK_NVN-17_5_0)
+- Engine / graphics: Unreal Engine 4 and NVN
+- Modules: `main`, `subsdk0` (NintendoSDK_movie), `sdk`; load order inferred by the survey is `main subsdk0 sdk`
+- Program ID: `010047E01EA24000`
+- NPDM system resource: 20 MB
+- RomFS: 20 files, approximately 2.44 GB
+- Runtime NRO/NRR pairs: five of each; NROs are EOSSDK, kitt, kitt_data_eos, kitt_support and kitt_webkit
+- Imports: 954 imports in main not seen in the older comparison title; 841 exports in the new SDK are present among the host's 1,200 HLE hooks. This is a gap inventory, not proof that every import is required at startup.
 
-## Required next diagnostic
+## Unreal container inventory
 
-Before creating any game profile or changing host code:
+The base RomFS contains:
 
-1. Check each supplied NSP with the repository's read-only NSP inspector (`dm/tools/nsp.py <file.nsp>`).
-2. If it identifies valid plaintext NSP-Box content, extract it with `scripts/nsp_extract.py` into a fresh dump folder and verify the package IDs and versions.
-3. If it reports encrypted NCA / unsupported patch content, obtain a decrypted dump from the user's own console using a lawful dump workflow; do not try to bypass encryption or invent a profile.
-4. Run `scripts/build_ipa_from_nsp.py <dump folder> --survey-only` (or the script's documented survey-only option) and retain the generated `010047E01EA24000_survey/survey.md` and logs.
+| File | Bytes |
+|---|---:|
+| `StarOverdrive-Switch.pak` | 60,841,318 |
+| `StarOverdrive-Switch.ucas` | 2,483,417,696 |
+| `StarOverdrive-Switch.utoc` | 2,460,646 |
+| `global.ucas` | 2,180,464 |
+| `global.utoc` | 611 |
 
-## Support status
+The repository's `dm/gfx/tools/shader_split.py` already has an Unreal IoStore path (`ue_legacy_jobs`, `ue_io_shaders`) that reads export bundles from `.utoc/.ucas` containers beside a pak. This is useful existing infrastructure, but it does **not** establish that Star Overdrive's shader code archives are decoded: the survey specifically says version-11 shader code archives keep shaders compressed and require decoding through the game's runtime on the Mac workflow.
 
-No engine, SDK, graphics API, shader container, module build ID, import set, or memory profile has been established for Star Overdrive yet. The game is **not supported** at this stage. A game-specific `game.tsv`, NSO patch, shader map, Vulkan prewarm table, or catalog entry must wait for the survey and subsequent Android validation.
+The survey found no top-level BNSH/BAHS signatures. Shader data must be located in the IoStore content, shader code archives, or executable before a shader table can be generated.
 
-This assessment records repository input constraints; it is not a playable profile or a claim that the game boots.
+## Compatibility risks to investigate
+
+1. **SDK 17 NVN layouts and behavior.** The current reference notes SDK 16 object-size changes (for example `NVNtexture` and `NVNtextureView`); these cannot be assumed to match SDK 17. Audit the SDK 17 allocation sizes, prototypes, API version/device queries and service layouts against the game binary and SDK exports before changing shared host structs.
+2. **Unreal runtime path.** The host has prior Unreal/NVN support, including command-buffer fence sync and texture/pool getters, but Star Overdrive's actual NVN call sequence and unimplemented calls are not yet observed. The 954-import count is not a list of 954 missing implementations.
+3. **Shader Code Archives.** Identify the global and game shader code archives inside the IoStore containers and determine whether the existing Mac game-runtime decoder can process them. Do not generate empty or guessed shader tables.
+4. **NRO loading.** The five NRO/NRR pairs and `nn::ro` imports need a verified registration, rewrite and load path for this title.
+5. **Update coverage.** No update dump was present in the user's current working dump. Only the base game was surveyed; v1.0.7 compatibility is unverified.
+
+## Repository input constraints
+
+The automatic survey/build workflow consumes an extracted dump. The repository's `scripts/nsp_extract.py` is limited to NSP-Box plaintext PFS0 with unsigned, unencrypted NCAs; it is not a retail NSP decryptor and does not accept prod.keys. If update content is needed, use a lawful dump from the user's own console and place its complete extracted snapshot under `updates/458752/`.
+
+## Current status
+
+**Survey passed; support not implemented or validated.** No game-specific `game.tsv`, executable patches, shader tables, Vulkan prewarm data, or supported-games catalog entry has been added. Do not build or label the game playable until the SDK/NVN, NRO, shader and runtime gates are addressed and an Android in-game scene is validated.
