@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build-android-translator:
     name: Build Android ARM64 translator
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - name: Checkout AC4 branch
