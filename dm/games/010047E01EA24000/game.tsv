@@ -1,0 +1,23 @@
+# Star Overdrive — provisional base-build profile.
+# Surveyed base dump only; update v1.0.7 is not included in this build row.
+# Do not mark playable until SDK 17 NVN, NRO loading, shader extraction and Android scene tests pass.
+
+title_id	010047E01EA24000
+program_id	010047E01EA24000
+name	Star Overdrive
+
+# Base dump build IDs (surveyed from ExeFS); rtld is replaced by the host.
+build	v0	base	main=a4098da7ab77a165d4a6a8b91a25efc1	subsdk0=788e548d346186f491ba349a0238cafd	sdk=849bbf194a39b4092420bfebf4e97323
+package	v0
+shader_versions	v0
+modules	main subsdk0 sdk
+romfs_marker	StarOverdrive/Content/Paks/StarOverdrive-Switch.pak
+
+# UE4 NVN title; 20 MB system resource is confirmed by the base NPDM.
+# Address-region values follow the existing UE4 virtual-address bring-up layout;
+# mem_used remains the generator default until rewritten-module sizing is available.
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x1400000
