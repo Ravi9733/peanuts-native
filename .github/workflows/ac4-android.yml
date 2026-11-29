@@ -62,6 +62,7 @@ jobs:
           test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libdmsh_xlate.so"
           test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libSPIRV-Tools-shared.so"
           test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libzbicdec.so"
+          test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/liblzo2.so"
 
       - name: Build Peanuts Native with Black Flag profile
         run: |
@@ -77,7 +78,7 @@ jobs:
         run: |
           APK="$(find android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "${APK}" && test -s "${APK}"
-          unzip -l "${APK}" | grep -E 'assets/profiles/010044700DEB0000.profile.bin|lib/arm64-v8a/libnxhost.so|lib/arm64-v8a/libdmsh_xlate.so|lib/arm64-v8a/libSPIRV-Tools-shared.so'
+          unzip -l "${APK}" | grep -E 'assets/profiles/010044700DEB0000.profile.bin|lib/arm64-v8a/libnxhost.so|lib/arm64-v8a/libdmsh_xlate.so|lib/arm64-v8a/libSPIRV-Tools-shared.so|lib/arm64-v8a/liblzo2.so'
           echo "APK=${APK}"
           sha256sum "${APK}"
 
