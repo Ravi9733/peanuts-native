@@ -63,9 +63,9 @@ jobs:
           git status --short --branch
 
       - name: Build translator executable, shared library and Android test runners
-        shell: zsh
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           zsh dm/gfx/tools/dmsh_xlate_android/build.sh "$RUNNER_TEMP/ac4-translator" all
           test -s "$RUNNER_TEMP/ac4-translator/lib/libdmsh_xlate.so"
           test -s "$RUNNER_TEMP/ac4-translator/run/xlate_run"
