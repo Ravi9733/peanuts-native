@@ -38,7 +38,7 @@ The survey completed successfully with `--survey-only`. It reports:
 
 ## Provisional profile
 
-`game.tsv` is now present for the **base build only**. It records the three surveyed module build IDs, module order, program ID, RomFS marker and confirmed 20 MB system resource. It uses the repository's existing Unreal virtual-address memory layout as a bring-up starting point; the actual `mem_used` allowance must be confirmed after module rewriting. No update v1.0.7 build row is registered yet.
+`game.tsv` is now present for the **base build only**. It records the three surveyed module build IDs, module order, program ID, RomFS marker and confirmed 20 MB system resource. It uses the repository's existing Unreal virtual-address memory layout as a bring-up starting point; the actual `mem_used` allowance must be confirmed after module rewriting. No update v1.0.7 build row is registered yet. The base profile now also maps `GlobalShaderCache-` to the `global` shader group and `StarOverdrive-Switch.utoc#` to the `game` group, based on the observed PAK/IoStore split.
 
 ## Unreal container inventory
 
@@ -78,7 +78,7 @@ The phone-side split is configured in `android/app/src/ondevice/java/dev/nxnativ
 
 1. **SDK 17 NVN layouts and behavior.** SDK 16 object-size changes (for example `NVNtexture` and `NVNtextureView`) cannot be assumed to match SDK 17. Audit allocation sizes, prototypes, API version/device queries and service layouts against the game binary and SDK exports before changing shared host structs.
 2. **Unreal runtime path.** The host has prior Unreal/NVN support, including command-buffer fence sync and texture/pool getters, but Star Overdrive's actual NVN call sequence and unimplemented calls are not yet observed.
-3. **Shader payload format.** Confirm that decoded export bundles contain LSLG records recognized by the existing parser. Identify global/game grouping from actual package names; do not add guessed shader groups or empty shader tables.
+3. **Shader payload format.** The source groups are provisionally routed from the observed paths: the PAK's `GlobalShaderCache-SP_GLSL_SWITCH_MOBILE.bin` is `global`, and cooked packages from `StarOverdrive-Switch.utoc` are `game`. Confirm that the decoded cache/export bundles contain LSLG records recognized by the existing parser; the group routing itself is not proof of successful extraction.
 4. **NRO loading.** The five NRO/NRR pairs and `nn::ro` imports need a verified registration, rewrite and load path for this title.
 5. **Update coverage.** No update dump was present in the current working dump. Only the base game was surveyed; v1.0.7 compatibility is unverified.
 
@@ -88,4 +88,4 @@ The automatic survey/build workflow consumes an extracted dump. The repository's
 
 ## Current status
 
-**Base profile registered; support not implemented or validated.** No executable patches, shader tables, Vulkan prewarm data, or supported-games catalog entry has been added. Do not build or label the game playable until profile generation, Oodle/shader extraction, SDK/NVN, NRO and runtime gates are addressed and an Android in-game scene is validated.
+**Base profile and provisional Unreal shader source groups registered; support is not implemented or validated.** No executable patches, shader tables, Vulkan prewarm data, or supported-games catalog entry has been added. Do not build or label the game playable until profile generation, Oodle/shader extraction, SDK/NVN, NRO and runtime gates are addressed and an Android in-game scene is validated.
