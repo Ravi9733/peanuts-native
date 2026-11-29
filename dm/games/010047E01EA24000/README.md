@@ -10,6 +10,29 @@ User-reported update version: `v1.0.7` (`458752`)
 
 The base profile records the surveyed module build IDs, module order, RomFS marker and 20 MB NPDM system resource. It also routes `GlobalShaderCache-` records to the global shader group and the main `StarOverdrive-Switch.utoc` cooked packages to the game shader group. These group rules follow the observed PAK/IoStore layout; they do not assert that the shader payloads have been decoded or accepted.
 
+## Android renderer status (source audit)
+
+The Android Vulkan replay already has a graphics draw path: `vka_exec.c` routes
+`OP_DRAW` and `OP_DRAW_IDX` to `vka_draw.c`, which resolves NVN programs via
+`vka_shader.c` and records Vulkan graphics pipelines/draws. Compute dispatches
+are routed separately. Therefore this title is **not** blocked by a missing
+generic draw renderer, and adding placeholder draw stubs would be the wrong fix.
+
+What remains unverified for this title:
+
+- A complete shader split/build from the Star Overdrive PAK global cache and
+  IoStore cooked packages, including a working Oodle decoder on the Android path.
+- SDK 17.5 NVN/HLE compatibility for the imports and object layouts actually
+  reached during startup and gameplay.
+- Runtime loading and registration of the five NRO/NRR module pairs.
+- Real-device Vulkan pipeline creation, first rendered 3D scene, and sustained
+  gameplay. Unsupported NVN operations such as DrawTexture must be checked
+  against runtime logs rather than assumed harmless.
+
+The profile remains provisional and must not be listed as playable until these
+checks pass on the target device. A successful profile-header generation or APK
+compilation alone is not a gameplay test.
+
 ## Confirmed base dump evidence
 
 - Unreal Engine 4 using NVN; SDK `17_5_0`.
