@@ -29,10 +29,12 @@ if [[ $WHAT == all || $WHAT == python ]]; then
 fetch https://www.python.org/ftp/python/$PYV/python-$PYV-aarch64-linux-android.tar.gz 38bbe77d3167b5cd554e03b1021324926f09f3825202b065951dd7638e9c37e5
 fetch https://files.pythonhosted.org/packages/dd/9c/28b11f64e2425774efb21c206a6e952cfce6e3e2ef3e4b63cdae32ccd8a5/capstone-5.0.7.tar.gz 796bdd69b05fa124fc2aa2e74b9a0b3d4c4e7f3e02add5e583cf2f3bca282ede
 fetch https://files.pythonhosted.org/packages/57/51/f1b86d93029f418033dddf9b9f79c8d2641e7454080478ee2aab5123173e/lz4-4.4.5.tar.gz 5f0b9e53c1e82e88c10d7c180069363980136b9d7a8306c4dca4f760d60c39f0
+fetch https://www.oberhumer.com/opensource/lzo/download/lzo-2.10.tar.gz c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072
 rm -rf $W/src $W/py; mkdir -p $W/src $W/py
 tar -xzf $W/dl/python-$PYV-aarch64-linux-android.tar.gz -C $W/py
 tar -xzf $W/dl/capstone-5.0.7.tar.gz -C $W/src
 tar -xzf $W/dl/lz4-4.4.5.tar.gz -C $W/src
+tar -xzf $W/dl/lzo-2.10.tar.gz -C $W/src
 P=$W/py/prefix; INC=$P/include/python3.14; SFX=cpython-314-aarch64-linux-android.so
 S=$W/stage; rm -rf $S $W/build; mkdir -p $S/lib $S/bin $S/python/lib $W/build
 cp -R $P/lib/python3.14 $S/python/lib/
@@ -58,6 +60,13 @@ $=CC $EXT -o $SP/lz4/block/_block.$SFX $L/lz4/block/_block.c $L/lz4libs/lz4.c $L
 mkdir -p $SP/lz4/frame; cp $L/lz4/frame/*.py $SP/lz4/frame/
 $=CC $EXT -o $SP/lz4/frame/_frame.$SFX $L/lz4/frame/_frame.c $L/lz4libs/lz4.c $L/lz4libs/lz4hc.c $L/lz4libs/lz4frame.c $L/lz4libs/xxhash.c
 # PEANUTS end
+# LZO 2.10: Scimitar v27 Forge archives (Black Flag) use LZO1X. Bundle the
+# Android arm64 shared decoder beside the other ctypes-loaded native helpers.
+LZO=$W/src/lzo-2.10
+(cd $LZO && CC="$CC" CFLAGS="-O2 -fPIC" ./configure --host=aarch64-linux-android --enable-shared --disable-static --prefix=$W/lzo-install > $W/build/lzo-configure.log)
+make -C $LZO -j2 > $W/build/lzo-build.log
+cp $LZO/src/.libs/liblzo2.so.2.0.0 $S/lib/liblzo2.so
+$BIN/llvm-strip --strip-debug $S/lib/liblzo2.so
 # libnxpack.so (dm_pack.c: the C entry and the JNI one, class dev.nxnative.android.PackNative) and the test runner
 cp $P/lib/libpython3.14.so $S/lib/
 $=CC -shared -fPIC -O2 -Wall -I$INC -o $S/lib/libnxpack.so $HERE/dm_pack.c -L$P/lib -lpython3.14 -Wl,-z,max-page-size=16384
