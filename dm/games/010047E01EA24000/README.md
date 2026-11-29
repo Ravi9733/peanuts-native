@@ -6,28 +6,23 @@ User-provided update package: `v1.0.7`
 
 ## Status
 
-**Bring-up started; not yet supported or validated.** This folder is a work log, not a playable profile.
+**Provisional base profile added; not supported or validated.** This is a bring-up profile, not a playable release.
 
-No game-specific `game.tsv`, NSO patches, shader tables, or Vulkan prewarm data are added until the game's extracted dump has been surveyed. Do not add this title to the shipped games catalog or label it playable before the Android boot and rendering tests pass.
+`game.tsv` now registers the surveyed base build IDs, module order, RomFS marker and 20 MB NPDM system resource. Memory-region values follow the repository's existing Unreal virtual-address bring-up layout; final memory sizing still requires rewritten-module and Android runtime logs. The profile does not register update v1.0.7, shader groups, executable patches, shader tables or Vulkan prewarm data.
 
-## Required next input
+Do not add this title to the shipped games catalog or label it playable before Android boot and in-game rendering tests pass.
 
-The NSP files alone are not enough for this repository's bring-up pipeline. The survey/build workflow consumes an extracted dump with:
+## Current evidence and next work
 
-- `base/exefs/`
-- `base/romfs/`
-- `updates/<version>/exefs/` (if present)
-- `updates/<version>/romfs/` (if present)
+The base dump has been surveyed. See [INPUT_ASSESSMENT.md](INPUT_ASSESSMENT.md) for module IDs, IoStore inventory, Oodle block counts and compatibility risks.
 
-Run the repository's survey on that dump for title ID `010047E01EA24000`. Keep the generated `010047E01EA24000_survey/survey.md` and the matching build logs. The survey is needed to identify the actual engine, executable build IDs, imports/services, shader source format, and required profile constants.
+The main IoStore contains 9,521 export-bundle chunks; 7,857 chunks reference Oodle-compressed blocks (66,038 blocks in total). This confirms that the existing `ue_io_shaders()` route will need the title's Android host Oodle worker. It does not yet prove that the decoded payloads contain shader records recognized by `ue_inline_shaders()`.
 
-## Bring-up gates
+Next gates:
+1. Validate the new profile with `game.py header` and the runtime-profile generator.
+2. Run the shader split through the Android PackService so `DM_UE_HOST`, `DM_UE_HOST_LIB`, `DM_UE_MODULES` and the generic/per-title profile environment are configured as designed.
+3. Confirm LSLG shader records are found in decoded IoStore export bundles; identify global/game shader grouping from actual container names.
+4. Audit SDK 17 NVN and the five runtime NRO/NRR modules.
+5. Add only build-specific patches supported by logs, then build and test title/menu and an in-game scene on Android.
 
-1. Inspect the survey and identify the engine and graphics path from the files, not assumptions.
-2. Add only evidence-backed profile constants and build-specific patches.
-3. Complete shader extraction/translation for the game's actual shader format.
-4. Build the Android package and capture the first-boot log.
-5. Fix each reproducible CPU/HLE, memory, Vulkan, shader, audio, or input blocker.
-6. Validate title/menu and an in-game scene on Android; only then promote the profile to playable/catalogued.
-
-The base and update NSPs are user-owned inputs and are not committed to this repository.
+The base and update NSP files are user-owned inputs and are not committed to this repository.
