@@ -148,13 +148,13 @@
       "profile_name": "Assassin's Creed IV: Black Flag",
       "builds": [
         {
-          "version": "base",
-          "number": -1,
-          "display": "base"
+          "version": "0",
+          "number": 0,
+          "display": "1.0.0"
         }
       ],
-      "readme_update": "base",
-      "package": "0",
+      "readme_update": "1.0.0",
+      "package": "v0",
       "companion": false,
       "since": "0.1.9",
       "contributors": [],
