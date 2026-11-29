@@ -64,8 +64,14 @@ $=CC $EXT -o $SP/lz4/frame/_frame.$SFX $L/lz4/frame/_frame.c $L/lz4libs/lz4.c $L
 # Android arm64 shared decoder beside the other ctypes-loaded native helpers.
 LZO=$W/src/lzo-2.10
 (cd $LZO && CC="$CC" CFLAGS="-O2 -fPIC" ./configure --host=aarch64-linux-android --enable-shared --disable-static --prefix=$W/lzo-install > $W/build/lzo-configure.log)
-make -C $LZO -j2 > $W/build/lzo-build.log
-cp $LZO/src/.libs/liblzo2.so.2.0.0 $S/lib/liblzo2.so
+make -C $LZO -j2 > $W/build/lzo-build.log 2>&1
+make -C $LZO install > $W/build/lzo-install.log 2>&1
+# Libtool's output filename varies by host/build configuration. Copy the
+# installed shared object (following libtool's versioned symlink) instead
+# of assuming a particular .libs filename.
+LZO_SO=$(find $W/lzo-install -type f -name 'liblzo2.so*' -print -quit)
+[ -n "$LZO_SO" ] || { echo "[RED] LZO shared library was not produced"; tail -40 $W/build/lzo-build.log; tail -40 $W/build/lzo-install.log; exit 1; }
+cp -L "$LZO_SO" $S/lib/liblzo2.so
 $BIN/llvm-strip --strip-debug $S/lib/liblzo2.so
 # libnxpack.so (dm_pack.c: the C entry and the JNI one, class dev.nxnative.android.PackNative) and the test runner
 cp $P/lib/libpython3.14.so $S/lib/
