@@ -11,6 +11,7 @@ need an Oodle decoder or encryption key.
 import argparse
 import collections
 import os
+import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -91,7 +92,6 @@ def main():
 
 if __name__ == "__main__":
     try:
-        import struct
         raise SystemExit(main())
     except (OSError, ValueError, struct.error) as exc:
         raise SystemExit(f"[ERROR] {exc}")
