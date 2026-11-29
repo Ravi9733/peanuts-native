@@ -1,0 +1,77 @@
+name: AC4 Android NativeAOT Translator
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ac4-black-flag-android
+    paths:
+      - "dm/gfx/tools/dmsh_xlate/**"
+      - "dm/gfx/tools/dmsh_xlate_android/**"
+      - "dm/third_party/ryujinx/src/Ryujinx.Graphics.Shader/**"
+      - "dm/third_party/ryujinx/src/Ryujinx.Common/**"
+      - "dm/third_party/ryujinx/src/Spv.Generator/**"
+      - "dm/gfx/tools/xlate_tree.py"
+      - ".github/workflows/ac4-translator.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ac4-translator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-translator:
+    name: Build Android ARM64 translator
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout AC4 branch
+        uses: actions/checkout@v4
+        with:
+          ref: ac4-black-flag-android
+          submodules: recursive
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        shell: bash
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          test -x "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android33-clang"
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          dotnet --info
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang" --version
+          python3 --version
+          git status --short --branch
+
+      - name: Build translator executable, shared library and Android test runners
+        shell: zsh
+        run: |
+          set -e
+          zsh dm/gfx/tools/dmsh_xlate_android/build.sh "$RUNNER_TEMP/ac4-translator" all
+          test -s "$RUNNER_TEMP/ac4-translator/lib/libdmsh_xlate.so"
+          test -s "$RUNNER_TEMP/ac4-translator/run/xlate_run"
+          test -s "$RUNNER_TEMP/ac4-translator/run/spv_val_run"
+          file "$RUNNER_TEMP/ac4-translator/lib/libdmsh_xlate.so"
+          file "$RUNNER_TEMP/ac4-translator/run/xlate_run"
+          file "$RUNNER_TEMP/ac4-translator/run/spv_val_run"
+
+      - name: Upload AC4 Android translator artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ac4-black-flag-android-translator
+          path: ${{ runner.temp }}/ac4-translator/
+          if-no-files-found: error
+          retention-days: 14
