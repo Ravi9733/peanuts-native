@@ -46,9 +46,19 @@ The base RomFS contains:
 | `global.ucas` | 2,180,464 |
 | `global.utoc` | 611 |
 
-The repository's `dm/gfx/tools/shader_split.py` already has an Unreal IoStore path (`ue_legacy_jobs`, `ue_io_shaders`) that reads export bundles from `.utoc/.ucas` containers beside a pak. This is useful existing infrastructure, but it does **not** establish that Star Overdrive's shader code archives are decoded: the survey specifically says version-11 shader code archives keep shaders compressed and require decoding through the game's runtime on the Mac workflow.
+The repository's `dm/gfx/tools/shader_split.py` already has an Unreal IoStore path (`ue_legacy_jobs`, `ue_io_shaders`) that reads export bundles from `.utoc/.ucas` containers beside a pak. Its separate `uepak.job` path reads shader code archives from Unreal paks and prepares Oodle-compressed shader jobs. This is useful existing infrastructure, but it does **not** establish that Star Overdrive's shader code archives are decoded: the survey specifically says version-11 shader code archives keep shaders compressed and require decoding through the game's runtime on the Mac workflow.
 
 The survey found no top-level BNSH/BAHS signatures. Shader data must be located in the IoStore content, shader code archives, or executable before a shader table can be generated.
+
+## Next read-only diagnostic
+
+A repository helper, `scripts/inspect_unreal_iostore.py`, now inventories every `.utoc` without extracting payloads or requiring an Oodle decoder. Run it against the extracted base RomFS:
+
+```sh
+python scripts/inspect_unreal_iostore.py <path-to-base/romfs>
+```
+
+It reports TOC version, compression methods, chunk-type counts, export-bundle counts, directory-index names and (for UE5-style TOCs) shader-library/code chunk IDs. This distinguishes a UE4.27 export-bundle container from a UE5 IoStore shader-library layout before attempting any shader decode.
 
 ## Compatibility risks to investigate
 
