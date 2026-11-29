@@ -77,7 +77,8 @@
     "01006F600FFC8000",
     "0100A7C01B792000",
     "01003D100E9C6000",
-    "01003D200BAA2000"
+    "01003D200BAA2000",
+    "010044700DEB0000"
   ],
   "games": [
     {
@@ -140,6 +141,25 @@
       "contributors": [],
       "profile": "dm/games/01006F8002326000/game.tsv",
       "note": "dm/games/01006F8002326000/README.md"
+    },
+    {
+      "title_id": "010044700DEB0000",
+      "name": "Assassin's Creed IV: Black Flag",
+      "profile_name": "Assassin's Creed IV: Black Flag",
+      "builds": [
+        {
+          "version": "base",
+          "number": -1,
+          "display": "base"
+        }
+      ],
+      "readme_update": "base",
+      "package": "0",
+      "companion": false,
+      "since": "0.1.9",
+      "contributors": [],
+      "profile": "dm/games/010044700DEB0000/game.tsv",
+      "note": null
     },
     {
       "title_id": "01007300020FA000",
