@@ -1,0 +1,90 @@
+name: Assassin's Creed IV Black Flag — Peanuts Native Android
+
+on:
+  push:
+    branches: [ac4-black-flag-android]
+    paths:
+      - '.github/workflows/ac4-android.yml'
+      - 'android/**'
+      - 'dm/**'
+      - 'peanuts/**'
+      - 'scripts/**'
+      - 'pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ac4-peanuts-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ac4-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Android NDK and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build python3 python3-pip
+          SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | head -n 1)"
+          test -x "${SDKMANAGER}"
+          yes | "${SDKMANAGER}" --licenses >/dev/null
+          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Verify Black Flag profile and runtime profile
+        run: |
+          python3 dm/games/game.py header 010044700DEB0000 "${RUNNER_TEMP}/ac4-game-profile.h"
+          python3 dm/peanuts/profile/gen_runtime_profile.py check-all
+          python3 dm/peanuts/profile/gen_runtime_profile.py profile 010044700DEB0000 "${RUNNER_TEMP}/ac4-profile.bin"
+          test -s "${RUNNER_TEMP}/ac4-profile.bin"
+
+      - name: Build the real Android on-device Prepare engine
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/28.2.13676358"
+          zsh peanuts/scripts/ondevice-stage.sh "${RUNNER_TEMP}/ac4-pack-work" all
+          test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libnxpack.so"
+          test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libdmsh_xlate.so"
+          test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libSPIRV-Tools-shared.so"
+          test -s "${RUNNER_TEMP}/ac4-pack-work/stage/lib/libzbicdec.so"
+
+      - name: Build Peanuts Native with Black Flag profile
+        run: |
+          cd android/app
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug \
+            -PnxGames=010044700DEB0000 \
+            -PnxApp=peanuts '-PnxLabel=Peanuts Native — Black Flag' \
+            -PnxGenericHost=true \
+            -PnxPackStage="${RUNNER_TEMP}/ac4-pack-work/stage"
+
+      - name: Verify APK and profile assets
+        run: |
+          APK="$(find android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "${APK}" && test -s "${APK}"
+          unzip -l "${APK}" | grep -E 'assets/profiles/010044700DEB0000.profile.bin|lib/arm64-v8a/libnxhost.so|lib/arm64-v8a/libdmsh_xlate.so|lib/arm64-v8a/libSPIRV-Tools-shared.so'
+          echo "APK=${APK}"
+          sha256sum "${APK}"
+
+      - name: Upload Black Flag Android build
+        uses: actions/upload-artifact@v4
+        with:
+          name: peanuts-native-ac4-black-flag-android
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
