@@ -126,10 +126,12 @@ def lzo1x_decoder():
     if not name:
         name = next((p for p in candidates if p and os.path.isfile(p)), None)
     try:
-        if not name: raise OSError('liblzo2 was not found (Termux: pkg install liblzo)')
-        decode = ctypes.CDLL(name).lzo1x_decompress_safe
+        # Android ships this helper in the APK's arm64 jniLibs directory; dlopen
+        # resolves the bare soname through the app's native-library namespace.
+        lib = ctypes.CDLL(name) if name else ctypes.CDLL('liblzo2.so')
+        decode = lib.lzo1x_decompress_safe
     except (OSError, AttributeError) as e:
-        raise ValueError(f'forge version 27 needs liblzo2 (brew install lzo on macOS): {e}') from e
+        raise ValueError(f'forge version 27 needs bundled liblzo2.so (Termux: pkg install liblzo): {e}') from e
     decode.argtypes = (ctypes.c_char_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p)
     decode.restype = ctypes.c_int
     return decode
