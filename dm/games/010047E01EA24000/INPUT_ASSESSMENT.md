@@ -25,14 +25,20 @@ base/
 The survey completed successfully with `--survey-only`. It reports:
 
 - Main build ID: `a4098da7ab77a165d4a6a8b91a25efc1`
+- subsdk0 build ID: `788e548d346186f491ba349a0238cafd`
+- SDK build ID: `849bbf194a39b4092420bfebf4e97323`
 - SDK: `17_5_0` (components include NintendoSDK_NVN-17_5_0)
 - Engine / graphics: Unreal Engine 4 and NVN
-- Modules: `main`, `subsdk0` (NintendoSDK_movie), `sdk`; load order inferred by the survey is `main subsdk0 sdk`
+- Modules: `main`, `subsdk0` (NintendoSDK_movie), `sdk`; surveyed order `main subsdk0 sdk`
 - Program ID: `010047E01EA24000`
 - NPDM system resource: 20 MB
 - RomFS: 20 files, approximately 2.44 GB
 - Runtime NRO/NRR pairs: five of each; NROs are EOSSDK, kitt, kitt_data_eos, kitt_support and kitt_webkit
 - Imports: 954 imports in main not seen in the older comparison title; 841 exports in the new SDK are present among the host's 1,200 HLE hooks. This is a gap inventory, not proof that every import is required at startup.
+
+## Provisional profile
+
+`game.tsv` is now present for the **base build only**. It records the three surveyed module build IDs, module order, program ID, RomFS marker and confirmed 20 MB system resource. It uses the repository's existing Unreal virtual-address memory layout as a bring-up starting point; the actual `mem_used` allowance must be confirmed after module rewriting. No update v1.0.7 build row is registered yet.
 
 ## Unreal container inventory
 
@@ -46,27 +52,35 @@ The base RomFS contains:
 | `global.ucas` | 2,180,464 |
 | `global.utoc` | 611 |
 
-The repository's `dm/gfx/tools/shader_split.py` already has an Unreal IoStore path (`ue_legacy_jobs`, `ue_io_shaders`) that reads export bundles from `.utoc/.ucas` containers beside a pak. Its separate `uepak.job` path reads shader code archives from Unreal paks and prepares Oodle-compressed shader jobs. This is useful existing infrastructure, but it does **not** establish that Star Overdrive's shader code archives are decoded: the survey specifically says version-11 shader code archives keep shaders compressed and require decoding through the game's runtime on the Mac workflow.
+The read-only IoStore inspection reports:
 
-The survey found no top-level BNSH/BAHS signatures. Shader data must be located in the IoStore content, shader code archives, or executable before a shader table can be generated.
+- Main TOC version 6, 11,596 chunks, 106,733 compression blocks, 65,536-byte block size.
+- Main container is not encrypted; its compression method list contains Oodle.
+- 9,521 export-bundle chunks: 7,857 chunks touch Oodle blocks and 1,664 do not.
+- Those export bundles account for 66,038 Oodle blocks.
+- No UE5-style ShaderCodeLibrary or ShaderCode chunk types were identified.
+- `global.utoc` has one non-export chunk and no export bundles.
 
-## Next read-only diagnostic
+The repository's `shader_split.py` already routes these containers through `ue_legacy_jobs()` and `ue_io_shaders()`. The latter calls `Toc.read(..., decode=oodle)` and scans decoded payloads with `ue_inline_shaders()`. That parser recognizes known UE4 inline LSLG record layouts (UE4.18 zlib and UE4.27 LZ4), but Star Overdrive's actual record layout has not yet been validated.
 
-A repository helper, `scripts/inspect_unreal_iostore.py`, now inventories every `.utoc` without extracting payloads or requiring an Oodle decoder. Run it against the extracted base RomFS:
+## Android Oodle host path
 
-```sh
-python scripts/inspect_unreal_iostore.py <path-to-base/romfs>
-```
+The phone-side split is configured in `android/app/src/ondevice/java/dev/nxnative/android/PackService.java`:
 
-It reports TOC version, compression methods, chunk-type counts, export-bundle counts, directory-index names and (for UE5-style TOCs) shader-library/code chunk IDs. This distinguishes a UE4.27 export-bundle container from a UE5 IoStore shader-library layout before attempting any shader decode.
+- `DM_UE_HOST` points to the app's `nxpack_worker` process.
+- `DM_UE_HOST_LIB` selects `libnxhost.so` or the per-title host library.
+- `DM_UE_MODULES` points to the rewritten module pack.
+- `GenericProfile.envLines(...)` supplies the profile path/seed environment inherited by the worker.
+
+`shader_split.oodle_ask()` already consumes these `DM_UE_*` variables on Android. A direct Termux invocation without this environment cannot test the game's Oodle decoder; the real smoke test must run through PackService after the profile is installed and the app is built.
 
 ## Compatibility risks to investigate
 
-1. **SDK 17 NVN layouts and behavior.** The current reference notes SDK 16 object-size changes (for example `NVNtexture` and `NVNtextureView`); these cannot be assumed to match SDK 17. Audit the SDK 17 allocation sizes, prototypes, API version/device queries and service layouts against the game binary and SDK exports before changing shared host structs.
-2. **Unreal runtime path.** The host has prior Unreal/NVN support, including command-buffer fence sync and texture/pool getters, but Star Overdrive's actual NVN call sequence and unimplemented calls are not yet observed. The 954-import count is not a list of 954 missing implementations.
-3. **Shader Code Archives.** Identify the global and game shader code archives inside the IoStore containers and determine whether the existing Mac game-runtime decoder can process them. Do not generate empty or guessed shader tables.
+1. **SDK 17 NVN layouts and behavior.** SDK 16 object-size changes (for example `NVNtexture` and `NVNtextureView`) cannot be assumed to match SDK 17. Audit allocation sizes, prototypes, API version/device queries and service layouts against the game binary and SDK exports before changing shared host structs.
+2. **Unreal runtime path.** The host has prior Unreal/NVN support, including command-buffer fence sync and texture/pool getters, but Star Overdrive's actual NVN call sequence and unimplemented calls are not yet observed.
+3. **Shader payload format.** Confirm that decoded export bundles contain LSLG records recognized by the existing parser. Identify global/game grouping from actual package names; do not add guessed shader groups or empty shader tables.
 4. **NRO loading.** The five NRO/NRR pairs and `nn::ro` imports need a verified registration, rewrite and load path for this title.
-5. **Update coverage.** No update dump was present in the user's current working dump. Only the base game was surveyed; v1.0.7 compatibility is unverified.
+5. **Update coverage.** No update dump was present in the current working dump. Only the base game was surveyed; v1.0.7 compatibility is unverified.
 
 ## Repository input constraints
 
@@ -74,4 +88,4 @@ The automatic survey/build workflow consumes an extracted dump. The repository's
 
 ## Current status
 
-**Survey passed; support not implemented or validated.** No game-specific `game.tsv`, executable patches, shader tables, Vulkan prewarm data, or supported-games catalog entry has been added. Do not build or label the game playable until the SDK/NVN, NRO, shader and runtime gates are addressed and an Android in-game scene is validated.
+**Base profile registered; support not implemented or validated.** No executable patches, shader tables, Vulkan prewarm data, or supported-games catalog entry has been added. Do not build or label the game playable until profile generation, Oodle/shader extraction, SDK/NVN, NRO and runtime gates are addressed and an Android in-game scene is validated.
