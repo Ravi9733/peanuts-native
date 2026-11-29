@@ -1,0 +1,57 @@
+name: Star Overdrive Android bring-up
+
+on:
+  push:
+    branches:
+      - star-overdrive-android-support
+    paths:
+      - "android/**"
+      - "dm/**"
+      - "docs/**"
+      - "scripts/**"
+      - ".github/workflows/star-overdrive-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out bring-up branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          yes | sdkmanager --licenses
+
+      - name: Build Star Overdrive bring-up APK
+        working-directory: android/app
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon \
+            -PnxGames=010047E01EA24000 \
+            -PnxApp=staroverdrive \
+            -PnxPackEngine=fake \
+            -PnxLsfg=false \
+            apk
+
+      - name: Upload bring-up APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: star-overdrive-android-bringup
+          path: android/app/out/nxnative-android-staroverdrive.apk
+          if-no-files-found: error
+          retention-days: 14
