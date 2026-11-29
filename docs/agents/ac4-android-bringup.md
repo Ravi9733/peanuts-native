@@ -92,3 +92,17 @@ python -m unittest dm/gfx/tests/test_forge_v27.py
 ```
 
 The v27 decoder uses the system liblzo2 through ctypes for compressed chunks. Chunks whose stored and decoded lengths are equal are read without a decoder. This integration is source-level only until the focused test and the full shader split are run against the user's extracted RomFS; it is not an APK or a device-tested build.
+
+## User shader extraction result — 2026-11-29 (follow-up)
+
+The user's local `shader_split.py` run completed against the extracted base RomFS and ExeFS main:
+
+- 120 RomFS files read; 79 archive jobs and 92 plain-file jobs scheduled; 171/171 completed.
+- 33,147 NVN stage records detected: 10,813 pixel and 22,334 vertex.
+- 32,821 records came from RomFS sources and 326 from `main`.
+- The generated `shader_map.tsv` is 4.4 MB / 33,150 lines and is local build output, not committed game content.
+- `shader_answers.tsv` and `shader_pairs.tsv` contain headers only (zero compute answers and zero reviewed vertex/pixel pairs).
+
+**Interpretation:** archive decompression and stage extraction are now demonstrated on the user's dump, but this is not yet a Vulkan shader library. Detection does not prove that the NVN control/code records are valid translator inputs, and the empty pair table means vertex input reflection/padding cannot be assumed correct. The next shader milestone is to validate extracted records through `dmsh_build.py` / `vk_android_build.py`, derive only evidence-backed PSO pairs (or capture them at runtime), and run the Android SPIR-V validator. Do not package the 33,147 count as a completed/working shader set.
+
+The profile's `game.tsv` is present, but a full Android pack still requires profile-local shader tables and generated package data from the user's dump. Those local files are not in this repository branch and must not be fabricated or replaced with guessed rows.
