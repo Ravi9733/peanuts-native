@@ -67,6 +67,14 @@ jobs:
           test -s "${RUNNER_TEMP}/nx-pack-work/stage/lib/libSPIRV-Tools-shared.so"
           test -s "${RUNNER_TEMP}/nx-pack-work/stage/python/bin/nxpack_worker"
 
+      - name: Regenerate shader-chain headers before packaging
+        run: |
+          python3 dm/gfx/tools/dmsh_chain.py --header
+          python3 dm/gfx/tools/vk_android_build.py --header
+          echo "===== PACKAGED CHAIN HEADERS ====="
+          cat dm/gfx/nvn/dmsh_chain.h
+          cat dm/gfx/nvn/dmsh_chain_vk.h
+
       - name: Build Star Overdrive Android APK
         working-directory: android/app
         run: |
