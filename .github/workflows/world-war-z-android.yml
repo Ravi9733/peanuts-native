@@ -1,8 +1,11 @@
 name: World War Z Android APK
 
 on:
-  pull_request:
-    branches: [star-overdrive-android-support]
+  # Build once for each commit pushed to the WWZ work branch. The previous
+  # pull_request trigger targeted the Star Overdrive base branch and could
+  # enqueue duplicate/cross-workflow runs while this native macOS job waited.
+  push:
+    branches: [world-war-z-android-support]
     paths:
       - 'android/**'
       - 'dm/**'
@@ -13,9 +16,9 @@ on:
 permissions:
   contents: read
 
-# Do not cancel a long native toolchain build when another PR synchronize event arrives.
+# Never cancel a native toolchain build because another commit was pushed.
 concurrency:
-  group: wwz-android-apk-${{ github.event.pull_request.number || github.ref }}
+  group: wwz-android-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,8 +29,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Check macOS build prerequisites
+        run: |
+          set -euxo pipefail
+          sw_vers
+          command -v zsh
+          command -v curl
+          command -v shasum
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -46,11 +56,18 @@ jobs:
       - name: Build the on-device packer native stage
         run: |
           zsh android/ondevice/build.sh "$RUNNER_TEMP/wwz-pack"
+          test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libnxpack.so"
+          test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libdmsh_xlate.so"
+          test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libSPIRV-Tools-shared.so"
       - name: Build the World War Z test APK
         working-directory: android/app
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon -PnxGames=010099F013898000 -PnxApp=wwz -PnxPackStage="$RUNNER_TEMP/wwz-pack/stage" apk
+      - name: Verify APK
+        run: |
+          test -s android/app/out/nxnative-android-wwz.apk
+          file android/app/out/nxnative-android-wwz.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
