@@ -62,6 +62,15 @@ jobs:
           # Build the Peanuts pack-worker extensions required by build.gradle (including _nxyaz0).
           sh dm/peanuts/pack_worker/build.sh "$RUNNER_TEMP/staroverdrive-packer/stage" "$RUNNER_TEMP/staroverdrive-packer/py/prefix/include/python3.14"
 
+      - name: Regenerate shader-chain headers before packaging
+        shell: bash
+        run: |
+          python3 dm/gfx/tools/dmsh_chain.py --header
+          python3 dm/gfx/tools/vk_android_build.py --header
+          echo "===== PACKAGED CHAIN HEADERS ====="
+          cat dm/gfx/nvn/dmsh_chain.h
+          cat dm/gfx/nvn/dmsh_chain_vk.h
+
       - name: Build Star Overdrive test APK
         shell: bash
         run: |
