@@ -1,0 +1,59 @@
+name: World War Z Android APK
+
+on:
+  pull_request:
+    branches: [star-overdrive-android-support]
+    paths:
+      - 'android/**'
+      - 'dm/**'
+      - 'scripts/**'
+      - '.github/workflows/world-war-z-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wwz-android-apk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build World War Z bring-up APK (arm64-v8a)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - name: Build the on-device packer native stage
+        run: |
+          zsh android/ondevice/build.sh "$RUNNER_TEMP/wwz-pack"
+      - name: Build the World War Z test APK
+        working-directory: android/app
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon -PnxGames=010099F013898000 -PnxApp=wwz -PnxPackStage="$RUNNER_TEMP/wwz-pack/stage" apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-war-z-android-bringup-apk
+          path: android/app/out/nxnative-android-wwz.apk
+          if-no-files-found: error
+          retention-days: 14
