@@ -63,7 +63,10 @@ jobs:
       - name: Build Star Overdrive test APK
         shell: bash
         run: |
-          python3 -m pip install --user fonttools
+          python3 -m venv "$RUNNER_TEMP/fontenv"
+          "$RUNNER_TEMP/fontenv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/fontenv/bin/python" -m pip install fonttools
+          export PATH="$RUNNER_TEMP/fontenv/bin:$PATH"
           cd android/app
           ./gradlew --no-daemon \
             -PnxPackStage="$RUNNER_TEMP/staroverdrive-packer/stage" \
