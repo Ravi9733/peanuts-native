@@ -1,6 +1,15 @@
 name: Star Overdrive Android APK
 
 on:
+  push:
+    branches:
+      - star-overdrive-android-support
+    paths:
+      - ".github/workflows/staroverdrive-android.yml"
+      - "android/**"
+      - "dm/**"
+      - "scripts/**"
+      - "pyproject.toml"
   pull_request:
     branches:
       - main
