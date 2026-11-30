@@ -1,9 +1,7 @@
 name: World War Z Android APK
 
 on:
-  # Build once for each commit pushed to the WWZ work branch. The previous
-  # pull_request trigger targeted the Star Overdrive base branch and could
-  # enqueue duplicate/cross-workflow runs while this native macOS job waited.
+  # Build once for each commit pushed to the WWZ work branch.
   push:
     branches: [world-war-z-android-support]
     paths:
@@ -16,7 +14,6 @@ on:
 permissions:
   contents: read
 
-# Never cancel a native toolchain build because another commit was pushed.
 concurrency:
   group: wwz-android-apk-${{ github.ref }}
   cancel-in-progress: false
@@ -24,7 +21,9 @@ concurrency:
 jobs:
   build:
     name: Build World War Z bring-up APK (arm64-v8a)
-    runs-on: macos-15
+    # Use the standard macOS 14 pool as a fallback: recent macos-15 jobs
+    # were cancelled before runner assignment (runner_id=0, no steps).
+    runs-on: macos-14
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +70,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: world-war-z-android-bringup-apk
+          name: world-war-z-android-bring-up-apk
           path: android/app/out/nxnative-android-wwz.apk
           if-no-files-found: error
           retention-days: 14
