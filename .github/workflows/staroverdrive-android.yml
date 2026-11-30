@@ -1,0 +1,82 @@
+name: Star Overdrive Android APK
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/staroverdrive-android.yml"
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Source branch to build"
+        required: true
+        default: "star-overdrive-android-support"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout fixed source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch || 'star-overdrive-android-support' }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Build the on-device packer stage
+        shell: zsh {0}
+        run: |
+          zsh android/ondevice/build.sh "$RUNNER_TEMP/staroverdrive-packer" all
+
+      - name: Build Star Overdrive test APK
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fontenv"
+          "$RUNNER_TEMP/fontenv/bin/pip" install fonttools
+          export PATH="$RUNNER_TEMP/fontenv/bin:$PATH"
+          cd android/app
+          ./gradlew --no-daemon \
+            -PnxPackStage="$RUNNER_TEMP/staroverdrive-packer/stage" \
+            -PnxApp=staroverdrive \
+            -PnxLabel="Star Overdrive Native" \
+            -PnxGames=010047E01EA24000 \
+            -PnxVersion=0.1.9-dev \
+            -PnxVersionCode=2 \
+            apk
+
+      - name: Verify APK exists
+        shell: bash
+        run: |
+          test -s android/app/out/nxnative-android-staroverdrive.apk
+          ls -lh android/app/out/nxnative-android-staroverdrive.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: staroverdrive-android-fixed
+          path: android/app/out/nxnative-android-staroverdrive.apk
+          if-no-files-found: error
+          retention-days: 21
