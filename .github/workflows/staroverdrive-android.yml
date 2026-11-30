@@ -45,6 +45,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Avoid the obsolete 'tools' package requested by the action default.
+          packages: platform-tools
 
       - name: Install Android build tools
         shell: bash
