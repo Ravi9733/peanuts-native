@@ -13,15 +13,16 @@ on:
 permissions:
   contents: read
 
+# Do not cancel a long native toolchain build when another PR synchronize event arrives.
 concurrency:
   group: wwz-android-apk-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build World War Z bring-up APK (arm64-v8a)
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
