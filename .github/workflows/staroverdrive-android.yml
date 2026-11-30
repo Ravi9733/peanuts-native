@@ -79,4 +79,4 @@ jobs:
           name: staroverdrive-android-fixed
           path: android/app/out/nxnative-android-staroverdrive.apk
           if-no-files-found: error
-          retention-days: 21
+          retention-days: 22
