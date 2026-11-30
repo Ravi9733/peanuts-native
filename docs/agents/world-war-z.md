@@ -31,8 +31,9 @@ The following files were observed inside ZIP-readable PAK archives under
 
 ## Implementation constraints / next investigation
 
-1. Do not register a production game profile until the exact main NSO build ID
-   from the survey is recorded.
+1. A provisional Android bring-up profile is now registered using the exact main, subsdk0,
+   and sdk build IDs from the survey. Keep its readiness status at `bring-up` until
+   shader preparation and a real Android boot/render test succeed.
 2. Do not map `.sdc`, `.spdb`, or `.sslbundle` directly to GLSLC outputs
    without validating their record structure and shader payloads.
 3. First test the existing ZIP-member scanner against WWZ's PAK entries and
@@ -65,6 +66,15 @@ The supplied `common_nx64_base.sdc` was read in full (15,516,804 bytes).
 
 - Main NSO build ID: `80067aeabd0c535c117993da74119851`.
 - SDK: `10_4_1`; system resource: 32 MiB.
+- `rtld` build ID: `c1ed34fd7d1962277a4555d9ec714657` (replaced by the host at runtime).
 - Modules and IDs: `main` `80067aeabd0c535c117993da74119851`; `subsdk0` `ebedb2645cb8a961714ebc29e9eee0a9`; `sdk` `d9add76fc264863d85fbbd1d70076c76`; `rtld` `c1ed34fd7d1962277a4555d9ec714657`.
 - The report lists 595 main imports not present in the old game, including new `nn::os`, `nn::audio`, `nn::socket`, `nn::fs`, `nn::account`, `nn::hid`, `nn::settings`, `nn::image`, `nn::ro`, and other APIs. The presence of a matching symbol name is not proof that the host implements its ABI or semantics.
 - The survey's provisional memory values remain hypotheses pending runtime bring-up; they are not a boot-tested profile.
+
+
+## Android APK bring-up wiring
+
+- Added `readiness.tsv` with `status bring-up`; the game is included in the Android APK's profile registry and the on-device packer may perform a full shader scan from the user's dump.
+- Added `010099F013898000` to `android/app/gradle.properties`' default `nxGames` list.
+- Added `.github/workflows/world-war-z-android.yml`, which builds the native on-device packer stage and a single-game arm64 test APK, then uploads it as a workflow artifact.
+- The workflow is a build attempt, not evidence of a successful APK until GitHub Actions completes. A successfully built bring-up APK still does not establish that WWZ boots or renders correctly.
