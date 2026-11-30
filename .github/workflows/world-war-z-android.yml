@@ -21,9 +21,9 @@ concurrency:
 jobs:
   build:
     name: Build World War Z bring-up APK (arm64-v8a)
-    # Use the standard macOS 14 pool as a fallback: recent macos-15 jobs
-    # were cancelled before runner assignment (runner_id=0, no steps).
-    runs-on: macos-14
+    # macOS 14 was retired on 2026-11-02. Use the current macOS 26
+    # Apple Silicon hosted runner; the native build is host-architecture agnostic.
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
