@@ -49,3 +49,22 @@ The following files were observed inside ZIP-readable PAK archives under
 
 This file records observations only. It does not claim that WWZ shaders are
 decoded, that the Android host supports SDK 10, or that the game boots.
+
+
+## Uploaded sample analysis (2026-12-01)
+
+The supplied `common_nx64_base.sdc` was read in full (15,516,804 bytes).
+
+- SHA-256: `16259c98dacca0b8d1b309ee76231d94675a542a2291aff8544bc7db5d388775`.
+- The first four little-endian u32 values are `0x445`, `0x1a32e`, `0xd8fc24`, `0x1`; these are recorded as raw header observations only. Their meanings and record boundaries are not established.
+- A whole-file signature scan found no GLSLC magic (`91 68 86 19`), SPIR-V magic (`03 02 23 07`), DXBC, or DXIL signatures.
+- Bytes resembling zlib headers occur at offsets 49,668 (`78 9c`) and 75,805 (`78 da`), but neither offset decompresses as an independent zlib stream when tested to EOF. They may be coincidental bytes or embedded subrecords with additional framing; do not treat them as verified compression blocks.
+- Therefore this sample does **not** yet establish an SDC decompression algorithm, shader payload layout, or a safe record iterator. No speculative parser has been added.
+
+## Survey values confirmed from the uploaded report
+
+- Main NSO build ID: `80067aeabd0c535c117993da74119851`.
+- SDK: `10_4_1`; system resource: 32 MiB.
+- Modules and IDs: `main` `80067aeabd0c535c117993da74119851`; `subsdk0` `ebedb2645cb8a961714ebc29e9eee0a9`; `sdk` `d9add76fc264863d85fbbd1d70076c76`; `rtld` `c1ed34fd7d1962277a4555d9ec714657`.
+- The report lists 595 main imports not present in the old game, including new `nn::os`, `nn::audio`, `nn::socket`, `nn::fs`, `nn::account`, `nn::hid`, `nn::settings`, `nn::image`, `nn::ro`, and other APIs. The presence of a matching symbol name is not proof that the host implements its ABI or semantics.
+- The survey's provisional memory values remain hypotheses pending runtime bring-up; they are not a boot-tested profile.
