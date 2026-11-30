@@ -1,0 +1,14 @@
+title_id	010099F013898000
+name	World War Z
+# Provisional base dump profile. The dump has no control data, so v0 is a workspace label, not a verified retail version.
+build	v0	unknown	main=80067aeabd0c535c117993da74119851	subsdk0=ebedb2645cb8a961714ebc29e9eee0a9	sdk=d9add76fc264863d85fbbd1d70076c76
+package	v0
+android_builds	v0
+shader_versions	v0
+modules	main subsdk0 sdk
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x2000000
+shader_note	World War Z: SDC payload format not yet decoded; runtime GLSLC capture / shader inventory required
