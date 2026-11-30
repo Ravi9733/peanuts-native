@@ -877,9 +877,12 @@ def load_pairs(game, package):
     pairs = collections.defaultdict(set)
     for table in ('shader_pairs.tsv', 'pso_pairs.tsv'):
         path = str(game.table(table))
-        if table == 'pso_pairs.tsv' and not os.path.isfile(path):
-            path = os.path.join(os.path.dirname(os.path.abspath(package)), table)   # the split's copy for profiles predating this table
-        if table == 'pso_pairs.tsv' and not os.path.isfile(path): continue
+        if not os.path.isfile(path):
+            # Split outputs keep generated pair tables beside the package directory.
+            path = os.path.join(os.path.dirname(os.path.abspath(package)), table)
+        if not os.path.isfile(path):
+            if table == 'pso_pairs.tsv': continue
+            raise FileNotFoundError(f"Missing {table}: checked game profile and split package directory")
         with open(path) as f:
             for ln in f:
                 if ln.strip() and not ln.startswith('#'): v, p = ln.split(); pairs[v].add(p)
