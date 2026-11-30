@@ -59,6 +59,8 @@ jobs:
         shell: zsh {0}
         run: |
           zsh android/ondevice/build.sh "$RUNNER_TEMP/staroverdrive-packer" all
+          # Build the Peanuts pack-worker extensions required by build.gradle (including _nxyaz0).
+          sh dm/peanuts/pack_worker/build.sh "$RUNNER_TEMP/staroverdrive-packer/stage" "$RUNNER_TEMP/staroverdrive-packer/py/prefix/include/python3.14"
 
       - name: Build Star Overdrive test APK
         shell: bash
