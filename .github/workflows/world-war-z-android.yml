@@ -21,22 +21,25 @@ concurrency:
 jobs:
   build:
     name: Build World War Z bring-up APK (arm64-v8a)
-    # macOS 14 was retired on 2026-11-02. Use the current macOS 26
-    # Apple Silicon hosted runner; the native build is host-architecture agnostic.
-    runs-on: macos-26
+    # The native packer stage is cross-compiled with the Android NDK. Use
+    # Linux hosted runners to avoid the currently unavailable hosted macOS pool.
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check macOS build prerequisites
+      - name: Install host build prerequisites
         run: |
           set -euxo pipefail
-          sw_vers
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build git build-essential perl
           command -v zsh
           command -v curl
           command -v shasum
+          command -v cmake
+          command -v ninja
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
