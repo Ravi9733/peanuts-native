@@ -1539,7 +1539,8 @@ def zip_shaders(path, rel, names, out):
     with open(path, 'rb') as source, zipfile.ZipFile(source) as z:
         for nm in names:
             info = z.getinfo(nm)
-            if nm.lower().endswith('.sdc') and info.compress_type == 0:
+            is_wwz_sdc = nm.lower().endswith('.sdc') and 'shaders_cache' in nm.lower() and 'nx64' in nm.lower()
+            if is_wwz_sdc and info.compress_type == 0:
                 z.fp.seek(info.header_offset); h = z.fp.read(30)
                 if len(h) != 30 or h[:4] != ZIP: red(f'/{rel}/{nm}: invalid local ZIP header')
                 nlen, xlen = struct.unpack_from('<HH', h, 26)
@@ -1548,7 +1549,7 @@ def zip_shaders(path, rel, names, out):
                 if len(d) != info.compress_size: red(f'/{rel}/{nm}: truncated stored SDC member')
             else: d = zip_member(z, nm)
             label = f'/{rel}/{nm}'
-            if nm.lower().endswith('.sdc'): out.extend(sdc_shaders(d, label))
+            if is_wwz_sdc: out.extend(sdc_shaders(d, label))
             else:
                 n = len(out)
                 scan_blob(d, label, out)
