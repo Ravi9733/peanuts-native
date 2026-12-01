@@ -36,6 +36,32 @@ def inspect(data, label):
     print('LARGEST RECORDS (size | group | key | name | first 64 bytes):')
     for size,key,name,b,gi in sorted(allrows, reverse=True, key=lambda x:x[0])[:35]:
         print(f'{size:9d} | {gi:5d} | {key:08x} | {name[:140]} | {b[:64].hex(" ")}')
+    # Look for Peanuts/NVN shader structures anywhere inside a record, not only at byte zero.
+    signatures = {
+        'CTL_MAGIC': bytes.fromhex('34127698'),
+        'GFX_MAGIC': bytes.fromhex('78563412'),
+        'CS_MAGIC': bytes.fromhex('79563412'),
+        'BTCDBTCD': b'BTCDBTCD',
+        'SPIRV': bytes.fromhex('03022307'),
+        'DXBC': b'DXBC', 'DXIL': b'DXIL',
+        'NVN2': b'NVN2', 'GLSLG': b'GLSLG',
+    }
+    hits = collections.Counter()
+    examples = []
+    for size,key,name,b,gi in allrows:
+        for sig, needle in signatures.items():
+            start = 0
+            while True:
+                at = b.find(needle, start)
+                if at < 0: break
+                hits[sig] += 1
+                if len(examples) < 80:
+                    examples.append((sig, size, gi, key, name, at, b[max(0,at-16):at+32].hex(' ')))
+                start = at + 1
+    print('EMBEDDED SIGNATURE COUNTS:', dict(hits))
+    print('EMBEDDED SIGNATURE EXAMPLES (type | size | group | key | name | offset | context):')
+    for sig,size,gi,key,name,at,context in examples:
+        print(f'{sig:10s} | {size:9d} | {gi:5d} | {key:08x} | {name[:100]} | 0x{at:x} | {context}')
     print('NAMED SAMPLES:')
     for size,key,name,b,gi in [r for r in allrows if any(t in r[2].lower() for t in ('shader','global','vertex','pixel','compute','material'))][:30]:
         print(f'{size:8d} | {name[:160]} | {b[:48].hex(" ")}')
