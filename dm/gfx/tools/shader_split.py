@@ -1444,9 +1444,19 @@ def viper_zip_member(z, info):
     return bytes(out)
 
 def zip_member(z, name):
-    """A zip member's data: zipfile's, or viper_zip_member's for a member the directory calls stored at another size than its file size (Star Fox)"""
+    """A zip member's data. Only Star Fox's VZIP archive uses its nonstandard chunked-LZ4 stored members."""
     info = z.getinfo(name)
-    if info.compress_type == 0 and info.compress_size != info.file_size: return viper_zip_member(z, info)
+    if info.compress_type == 0 and info.compress_size != info.file_size:
+        # A size mismatch alone is not evidence of Star Fox's Viper format: WWZ PAKs
+        # also have stored entries whose payloads are not Viper chunk streams.
+        fp = z.fp
+        pos = fp.tell()
+        try:
+            fp.seek(0)
+            is_viper = fp.read(4) == VZIP
+        finally:
+            fp.seek(pos)
+        if is_viper: return viper_zip_member(z, info)
     return z.read(name)
 
 def viper_shader(d, label):
@@ -1537,7 +1547,12 @@ def zip_shaders(path, rel, names, out):
     """A range of zip members (zip_jobs), including World War Z's Swarm SDC shader caches."""
     import zipfile
     with open(path, 'rb') as source, zipfile.ZipFile(source) as z:
+        # WWZ's .pct members are texture payloads, not shader containers. Some use
+        # the game's own chunked LZ4 encoding while the ZIP directory marks them stored;
+        # do not feed them to the unrelated Star Fox Viper decoder or scan their pixels.
+        is_wwz_pak = '/preload/paks/' in ('/' + rel.replace('\\\\', '/').lower())
         for nm in names:
+            if is_wwz_pak and nm.lower().endswith('.pct'): continue
             info = z.getinfo(nm)
             is_wwz_sdc = nm.lower().endswith('.sdc') and 'shaders_cache' in nm.lower() and 'nx64' in nm.lower()
             if is_wwz_sdc and info.compress_type == 0:
