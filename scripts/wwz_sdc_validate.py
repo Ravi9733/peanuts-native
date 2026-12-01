@@ -53,7 +53,7 @@ def validate_record(blob, label):
             rejected["short control header"] += 1; continue
         nctl = struct.unpack_from("<I", blob, c + 0x20)[0]
         ncode = struct.unpack_from("<I", blob, c + 0x704)[0]
-        if nctl < 0x760 or nctl >= 0x880 or nctl & 3:
+        if nctl < 0x760 or nctl & 3:
             rejected["control length out of supported range"] += 1; continue
         if not ncode or c + nctl + ncode > len(blob):
             rejected["code length/out of record bounds"] += 1; continue
