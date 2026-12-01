@@ -82,6 +82,7 @@ jobs:
             lib/libdmsh_xlate.so \
             lib/libSPIRV-Tools-shared.so \
             python/lib/python3.14/os.py \
+            python/bin/nxpack_worker \
             python/lib/python3.14/site-packages/lz4/frame/__init__.py \
             python/lib/python3.14/site-packages/lz4/frame/_frame.cpython-314-aarch64-linux-android.so \
             python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so
