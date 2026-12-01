@@ -75,6 +75,8 @@ jobs:
           find android/app -type f -name '*.apk' -size +0c -print
           test -s "$APK"
           file "$APK"
+          unzip -l "$APK" | grep -q "libnximport.so"
+          echo "Verified: libnximport.so is packaged in the WWZ APK"
           sha256sum "$APK"
       - name: Upload World War Z APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
