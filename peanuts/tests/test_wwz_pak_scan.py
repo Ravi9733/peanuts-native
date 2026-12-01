@@ -1,5 +1,6 @@
 """WWZ PAK scanning must not mistake stored texture members for Star Fox Viper chunks."""
 import io
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+os.environ.setdefault('DM_GAME', '010099F013898000')
 sys.path.insert(0, str(ROOT / 'dm' / 'gfx' / 'tools'))
 import shader_split as split
 
