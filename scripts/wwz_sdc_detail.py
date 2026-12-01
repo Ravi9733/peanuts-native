@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# CI trigger: World War Z Android APK workflow.
 """Read-only detailed inventory of World War Z Switch SDC payload records."""
 from __future__ import annotations
 import collections, os, struct, sys, zipfile, zlib
