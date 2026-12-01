@@ -58,6 +58,7 @@ jobs:
         run: |
           set -euxo pipefail
           zsh android/ondevice/build.sh "$RUNNER_TEMP/wwz-pack"
+          sh dm/peanuts/pack_worker/build.sh "$RUNNER_TEMP/wwz-pack/stage" "$RUNNER_TEMP/wwz-pack/py/prefix/include/python3.14"
           test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libnxpack.so"
           test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libdmsh_xlate.so"
           test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libSPIRV-Tools-shared.so"
