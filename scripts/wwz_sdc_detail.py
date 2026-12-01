@@ -93,3 +93,4 @@ def main():
     print('\nRead-only inspection complete; original NUP and game data unchanged.')
 if __name__ == '__main__':
     main()
+# CI trigger: retry the corrected WWZ Android SDK workflow.
