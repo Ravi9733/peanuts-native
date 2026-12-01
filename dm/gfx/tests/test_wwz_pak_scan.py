@@ -21,7 +21,7 @@ class ZipMemberDispatchTests(unittest.TestCase):
             return b'ordinary-zip-read'
 
     def test_size_mismatch_in_normal_zip_does_not_use_viper_decoder(self):
-        z = self.Archive(b'PK\\x03\\x04')
+        z = self.Archive(b'PK')
         with mock.patch.object(split, 'viper_zip_member', return_value=b'viper') as viper:
             self.assertEqual(split.zip_member(z, 'texture.pct'), b'ordinary-zip-read')
             viper.assert_not_called()
