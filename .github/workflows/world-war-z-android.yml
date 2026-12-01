@@ -71,13 +71,15 @@ jobs:
       - name: Verify APK
         run: |
           set -euxo pipefail
+          APK="android/app/build/outputs/apk/debug/nxnative-debug.apk"
           find android/app -type f -name '*.apk' -size +0c -print
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          file android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          file "$APK"
+          sha256sum "$APK"
       - name: Upload World War Z APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: world-war-z-android-arm64-bring-up
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/nxnative-debug.apk
           if-no-files-found: error
           retention-days: 14
