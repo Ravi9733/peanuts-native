@@ -345,7 +345,7 @@ public final class GamePage {
     }
 
     /** A built-in World War Z fallback cover: the provisional WWZ dump has no NACP/icon metadata to supply artwork. */
-    private static final class WwzPoster extends android.graphics.drawable.Drawable {
+    static final class WwzPoster extends android.graphics.drawable.Drawable {
         private final android.graphics.Paint p = new android.graphics.Paint(3);
         @Override public void draw(android.graphics.Canvas c) {
             android.graphics.Rect b = getBounds();
