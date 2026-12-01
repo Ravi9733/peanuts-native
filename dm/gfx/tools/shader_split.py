@@ -1550,7 +1550,7 @@ def zip_shaders(path, rel, names, out):
         # WWZ's .pct members are texture payloads, not shader containers. Some use
         # the game's own chunked LZ4 encoding while the ZIP directory marks them stored;
         # do not feed them to the unrelated Star Fox Viper decoder or scan their pixels.
-        is_wwz_pak = '/preload/paks/' in ('/' + rel.replace('\\\\', '/').lower())
+        is_wwz_pak = '/preload/paks/' in ('/' + rel.lower())
         for nm in names:
             if is_wwz_pak and nm.lower().endswith('.pct'): continue
             info = z.getinfo(nm)
