@@ -13,6 +13,7 @@ import os
 import struct
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +73,95 @@ def raw_member_prefix(archive, info, count=64):
     return fp.read(min(count, info.compress_size)), f"payload_offset=0x{data_offset:x}"
 
 
+def read_stored_member(archive, info):
+    """Read a ZIP_STORED member's exact on-disk bytes, ignoring ZIP size quirks."""
+    fp = archive.fp
+    fp.seek(info.header_offset)
+    header = fp.read(30)
+    if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+        raise ValueError("invalid local ZIP header")
+    name_len, extra_len = struct.unpack_from("<HH", header, 26)
+    fp.seek(info.header_offset + 30 + name_len + extra_len)
+    data = fp.read(info.compress_size)
+    if len(data) != info.compress_size:
+        raise ValueError("truncated ZIP member")
+    return data
+
+
+def inspect_sdc(data: bytes, label: str):
+    """Parse the documented Swarm SDC group table and validate each zlib block."""
+    if len(data) < 16:
+        raise ValueError("SDC shorter than header")
+    groups, entries_total, bulk_size, sanity = struct.unpack_from("<4I", data, 0)
+    if not groups or groups > 100000 or entries_total > 10000000:
+        raise ValueError(f"implausible header groups={groups} entries={entries_total}")
+    pos = 16
+    table = []
+    counted = 0
+    for gi in range(groups):
+        if pos + 8 > len(data):
+            raise ValueError(f"group {gi}: truncated group header at 0x{pos:x}")
+        packed_size, entry_count = struct.unpack_from("<2I", data, pos)
+        pos += 8
+        if entry_count > entries_total or counted + entry_count > entries_total:
+            raise ValueError(f"group {gi}: invalid entry count {entry_count}")
+        group_entries = []
+        for ei in range(entry_count):
+            if pos + 12 > len(data):
+                raise ValueError(f"group {gi} entry {ei}: truncated entry header")
+            key, raw_size, string_len = struct.unpack_from("<3I", data, pos)
+            pos += 12
+            if string_len > len(data) - pos:
+                raise ValueError(f"group {gi} entry {ei}: invalid string length {string_len}")
+            name = data[pos:pos + string_len]
+            pos += string_len
+            group_entries.append((key, raw_size, name))
+        table.append((packed_size, group_entries))
+        counted += entry_count
+    if counted != entries_total:
+        raise ValueError(f"header says {entries_total} entries, table has {counted}")
+    bulk_start = pos
+    packed_sum = sum(n for n, _ in table)
+    if packed_sum != bulk_size:
+        raise ValueError(f"header bulk size {bulk_size}, group sizes sum to {packed_sum}")
+    if bulk_start + packed_sum > len(data):
+        raise ValueError("group bulk data runs past end of SDC")
+    stats = {"groups": groups, "entries": entries_total, "compressed": packed_sum,
+             "inflated": 0, "shaders": 0, "four_byte": 0, "magic": {}, "leftover": 0}
+    cursor = bulk_start
+    for gi, (packed_size, group_entries) in enumerate(table):
+        packed = data[cursor:cursor + packed_size]
+        cursor += packed_size
+        try:
+            decoded = zlib.decompress(packed)
+        except zlib.error as exc:
+            raise ValueError(f"group {gi}: zlib failed: {exc}") from exc
+        stats["inflated"] += len(decoded)
+        off = 0
+        for key, raw_size, name in group_entries:
+            if raw_size > len(decoded) - off:
+                raise ValueError(f"group {gi}: entry 0x{key:08x} size {raw_size} exceeds decoded block")
+            item = decoded[off:off + raw_size]
+            off += raw_size
+            if raw_size == 4:
+                stats["four_byte"] += 1
+            if item:
+                magic = item[:4].hex()
+                stats["magic"][magic] = stats["magic"].get(magic, 0) + 1
+                # DXBC, SPIR-V and common NVIDIA/NVN-like binary markers are counted
+                # for inventory only; this does not assume they are directly usable.
+                if item[:4] in (b"DXBC", b"DXIL", b"\\x03\\x02#\\x07"):
+                    stats["shaders"] += 1
+        if off > len(decoded):
+            raise ValueError(f"group {gi}: decoded data underflow")
+        stats["leftover"] += len(decoded) - off
+    if cursor != bulk_start + bulk_size:
+        raise ValueError("internal SDC payload accounting mismatch")
+    common = sorted(stats["magic"].items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+    stats["common_magic"] = common
+    return stats
+
+
 def inspect_pak(path: str, rel: str):
     try:
         with romfs.open(path, "rb") as source:
@@ -79,32 +169,24 @@ def inspect_pak(path: str, rel: str):
                 entries = [i for i in archive.infolist() if not i.is_dir()]
                 sdc = [i for i in entries if i.filename.lower().endswith(".sdc")]
                 print(f"PAK /{rel}: {len(entries)} files, {len(sdc)} SDC")
-                for info in sdc[:12]:
-                    raw, where = raw_member_prefix(archive, info)
-                    decoded = b""
-                    decode_note = "not decoded"
-                    # Standard ZIP stored/deflate members are safe to peek. A stored
-                    # member with unequal sizes is a game-specific packed stream;
-                    # do not pass it to the unrelated Star Fox LZ4 decoder.
-                    if info.compress_type == zipfile.ZIP_STORED and info.compress_size == info.file_size:
-                        decoded, decode_note = raw[:64], "stored/raw"
-                    elif info.compress_type == zipfile.ZIP_DEFLATED:
-                        try:
-                            with archive.open(info, "r") as member:
-                                decoded = member.read(64)
-                            decode_note = "ZIP deflate"
-                        except Exception as exc:
-                            decode_note = f"deflate peek failed: {type(exc).__name__}: {exc}"
-                    elif info.compress_type == zipfile.ZIP_STORED and info.compress_size != info.file_size:
-                        decode_note = "stored ZIP entry with unequal sizes (custom packed stream suspected)"
-                    prefix = decoded or raw
-                    words = struct.unpack("<4I", prefix[:16]) if len(prefix) >= 16 else ()
+                for info in sdc:
                     print(f"  SDC: {info.filename}")
-                    print(f"    zip_method={info.compress_type} packed={info.compress_size} unpacked={info.file_size} {where}")
-                    print(f"    decode={decode_note}")
-                    print(f"    prefix={prefix[:64].hex(' ')}")
-                    if words:
-                        print("    first_u32=" + " ".join(f"0x{x:08x}" for x in words))
+                    print(f"    zip_method={info.compress_type} packed={info.compress_size} unpacked={info.file_size}")
+                    try:
+                        if info.compress_type == zipfile.ZIP_STORED:
+                            raw_data = read_stored_member(archive, info)
+                        elif info.compress_type == zipfile.ZIP_DEFLATED:
+                            with archive.open(info, "r") as member:
+                                raw_data = member.read()
+                        else:
+                            raise ValueError(f"unsupported ZIP method {info.compress_type}")
+                        print(f"    raw_prefix={raw_data[:32].hex(' ')}")
+                        result = inspect_sdc(raw_data, info.filename)
+                        print("    SDC OK: groups={groups} entries={entries} compressed={compressed} inflated={inflated} 4-byte-records={four_byte} leftover={leftover}".format(**result))
+                        print("    common_record_magic=" + ", ".join(f"{m}:{n}" for m, n in result["common_magic"]))
+                        print(f"    recognized_magic_records={result['shaders']}")
+                    except Exception as exc:
+                        print(f"    SDC parse failed: {type(exc).__name__}: {exc}")
                 return len(sdc)
     except Exception as exc:
         print(f"PAK /{rel}: cannot read ZIP directory: {type(exc).__name__}: {exc}")
