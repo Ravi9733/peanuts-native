@@ -453,8 +453,8 @@ public final class LibrarySettings {
             // The importer reads the firmware's files with the user's keys: loaded here when this process has not loaded them yet (GitHub issues #18, #22: "keys not
             // loaded" unless prod.keys had been picked in the same session), and a plain line when there are none
             if (!ImporterPort.ensureKeys(a)) {
-                if (deleteAfter != null) deleteAfter.delete();
-                UI.post(() -> { fontsState = "Firmware not added: add your prod.keys first (Keys, above). The firmware is read then; choose it again if it is not."; fontsLanded(a); });
+                // Keep a copied ZIP: choosing valid keys later retries the already selected firmware path.
+                UI.post(() -> { fontsState = "Firmware not added: add your prod.keys first (Keys, above). The selected firmware will be read after the keys are loaded."; fontsLanded(a); });
                 return;
             }
             int r = imp.firmwareFonts(source, out.getPath());
