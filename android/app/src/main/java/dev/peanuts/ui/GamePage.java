@@ -344,9 +344,36 @@ public final class GamePage {
         return t;
     }
 
+    /** A built-in World War Z fallback cover: the provisional WWZ dump has no NACP/icon metadata to supply artwork. */
+    private static final class WwzPoster extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint p = new android.graphics.Paint(3);
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float w=b.width(), h=b.height();
+            p.setShader(new android.graphics.LinearGradient(0,0,w,h, new int[]{0xff111a20,0xff26343a,0xff090d12}, null, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(b,p); p.setShader(null);
+            p.setColor(0xffc83b32); c.drawRect(0,0,w*.075f,h,p);
+            p.setColor(0x553f5960);
+            for(int i=0;i<8;i++){ float x=w*(.12f+i*.12f); float bh=h*(.18f+((i*37)%5)*.055f); c.drawRect(x,h*.72f-bh,x+w*.075f,h*.72f,p); }
+            p.setColor(0xff090d12); c.drawRect(0,h*.72f,w,h,p);
+            p.setColor(0xffd5d9d5); p.setTypeface(android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD));
+            p.setTextAlign(android.graphics.Paint.Align.LEFT); p.setTextSize(w*.115f); c.drawText("WORLD",w*.13f,h*.22f,p);
+            p.setTextSize(w*.205f); c.drawText("WAR Z",w*.13f,h*.42f,p);
+            p.setColor(0xffc83b32); p.setTextSize(w*.045f); c.drawText("SURVIVE THE OUTBREAK",w*.14f,h*.51f,p);
+            p.setColor(0xffaeb8b8);
+            for(int i=0;i<13;i++){float x=w*(.12f+i*.061f);float y=h*(.59f+((i*17)%7)*.012f);c.drawCircle(x,y,w*.012f,p);}
+            p.setShader(new android.graphics.LinearGradient(0,h*.72f,0,h,new int[]{0x00000000,0xdd05080b},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0,h*.65f,w,h,p); p.setShader(null);
+        }
+        @Override public void setAlpha(int a) { p.setAlpha(a); }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { p.setColorFilter(f); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
     /** The cover: the library's copy of the game's icon (files/icons), else the one in its files; the version and publisher once read */
     private static void cover(Activity a, Facts f, ImageView cover, TextView version, TextView publisher, View facts) {
         File kept = new File(dev.peanuts.PeanutsPrefs.iconsDir(a), f.titleId.toUpperCase(java.util.Locale.ROOT) + ".png");
+        if ("010099F013898000".equalsIgnoreCase(f.titleId)) cover.setImageDrawable(new WwzPoster());
         new Thread(() -> {
             Bitmap b = kept.isFile() ? BitmapFactory.decodeFile(kept.getPath()) : null;
             if (b != null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setImageBitmap(b); });
