@@ -78,7 +78,7 @@ def read_stored_member(archive, info):
     fp = archive.fp
     fp.seek(info.header_offset)
     header = fp.read(30)
-    if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+    if len(header) != 30 or header[:4] != b"PK\x03\x04":
         raise ValueError("invalid local ZIP header")
     name_len, extra_len = struct.unpack_from("<HH", header, 26)
     fp.seek(info.header_offset + 30 + name_len + extra_len)
@@ -150,7 +150,7 @@ def inspect_sdc(data: bytes, label: str):
                 stats["magic"][magic] = stats["magic"].get(magic, 0) + 1
                 # DXBC, SPIR-V and common NVIDIA/NVN-like binary markers are counted
                 # for inventory only; this does not assume they are directly usable.
-                if item[:4] in (b"DXBC", b"DXIL", b"\\x03\\x02#\\x07"):
+                if item[:4] in (b"DXBC", b"DXIL", b"\x03\x02#\x07"):
                     stats["shaders"] += 1
         if off > len(decoded):
             raise ValueError(f"group {gi}: decoded data underflow")
