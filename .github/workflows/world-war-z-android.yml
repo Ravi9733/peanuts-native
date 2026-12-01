@@ -1,7 +1,6 @@
 name: World War Z Android APK
 
 on:
-  # Build once for each commit pushed to the WWZ work branch.
   push:
     branches: [world-war-z-android-support]
     paths:
@@ -21,12 +20,10 @@ concurrency:
 jobs:
   build:
     name: Build World War Z bring-up APK (arm64-v8a)
-    # The native packer stage is cross-compiled with the Android NDK. Use
-    # Linux hosted runners to avoid the currently unavailable hosted macOS pool.
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -43,20 +40,21 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
+          java-version: '17'
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK and NDK
+      - name: Install Android NDK, CMake, platform and build tools
         run: |
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          set -euxo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | head -n 1)"
+          test -x "${SDKMANAGER}"
+          yes | "${SDKMANAGER}" --licenses >/dev/null
+          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Build the on-device packer native stage
         run: |
+          set -euxo pipefail
           zsh android/ondevice/build.sh "$RUNNER_TEMP/wwz-pack"
           test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libnxpack.so"
           test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libdmsh_xlate.so"
@@ -64,16 +62,19 @@ jobs:
       - name: Build the World War Z test APK
         working-directory: android/app
         run: |
+          set -euxo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon -PnxGames=010099F013898000 -PnxApp=wwz -PnxPackStage="$RUNNER_TEMP/wwz-pack/stage" apk
+          ./gradlew --no-daemon assembleDebug -PnxGames=010099F013898000 -PnxApp=wwz -PnxLabel="Peanuts Native World War Z" -PnxPackStage="$RUNNER_TEMP/wwz-pack/stage"
       - name: Verify APK
         run: |
-          test -s android/app/out/nxnative-android-wwz.apk
-          file android/app/out/nxnative-android-wwz.apk
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          set -euxo pipefail
+          find android/app -type f -name '*.apk' -size +0c -print
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          file android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload World War Z APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: world-war-z-android-bring-up-apk
-          path: android/app/out/nxnative-android-wwz.apk
+          name: world-war-z-android-arm64-bring-up
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
