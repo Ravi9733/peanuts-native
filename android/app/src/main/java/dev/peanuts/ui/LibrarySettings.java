@@ -463,7 +463,6 @@ public final class LibrarySettings {
             // Keep a failed SAF-provider copy available for retry; a successful import can discard the temporary copy.
             if (deleteAfter != null && r == 0) deleteAfter.delete();
             UI.post(() -> {
-                if (r != 0) firmwareTried = null;  // allow the same selected firmware to be retried after fixing keys/permissions
                 fontsState = r == 0 ? null : "Firmware not added: " + err + "\n" + KEYS_FIRMWARE_GUIDANCE;
                 fontsLanded(a);
             });
