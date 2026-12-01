@@ -1457,6 +1457,14 @@ public final class Library {
         tile.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
         Bitmap bm = icons.get(r.id());
         if (bm != null) PUi.tileIcon(tile, bm);
+        else if ("010099F013898000".equalsIgnoreCase(r.id())) {
+            tile.setBackground(new GamePage.WwzPoster());
+            tile.setTextColor(Color.TRANSPARENT);
+            tile.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), PUi.dp(a, 16)); }
+            });
+            tile.setClipToOutline(true);
+        }
         if (!building && st == NO_PROFILE) tile.setAlpha(0.45f);
         tiles.put(r.id(), tile);
         cover.addView(tile);
