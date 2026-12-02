@@ -55,8 +55,8 @@ CUTS = {
   # World War Z SDK 10.4.1 (d9add76f): verified constructor and VammManager offsets
   # from the SDK build survey. Keep the 32 MB large-region alignment of this implementation.
   'd9add76fc264863d85fbbd1d70076c76': [
-    (0x340ea0, '08fca752', '087ca052', 'AddressRegionManager node-area limit: 1 GB to 62 MB'),
-    (0x340f3c, '09fca752', '097ca052', 'AddressRegionManager occupied node-area length: 1 GB to 62 MB'),
+    (0x340ea0, 'e8230b32', '087ca052', 'AddressRegionManager node-area limit: 1 GB to 62 MB'),
+    (0x340f3c, 'e9230b32', '097ca052', 'AddressRegionManager occupied node-area length: 1 GB to 62 MB'),
     (0x34109c, 'ea030232', '0a40a052', 'AllocateAddressRegion: align regions of 1 GB and more to 32 MB'),
   ],
 }
