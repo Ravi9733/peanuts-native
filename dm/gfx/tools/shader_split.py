@@ -1429,7 +1429,10 @@ def viper_zip_member(z, info):
     z.fp.seek(info.header_offset); h = z.fp.read(30)
     if h[:4] != ZIP: red(f'{z.filename or "zip"}/{info.filename}: no local header at {info.header_offset:#x}')
     nlen, xlen = struct.unpack_from('<HH', h, 26)
-    z.fp.seek(info.header_offset + 30 + nlen + xlen); d = z.fp.read(info.compress_size); u = info.file_size
+    z.fp.seek(info.header_offset + 30 + nlen + xlen)
+    # WWZ stored SDC entries can report a compressed size larger than their actual payload.
+    d = z.fp.read(info.file_size)
+    u = info.file_size
     out, off = bytearray(), 0
     while off + 4 <= len(d) and len(out) < u:
         n = struct.unpack_from('<I', d, off)[0]; off += 4; want = min(VIPER_CHUNK, u - len(out))
