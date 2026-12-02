@@ -1,9 +1,9 @@
 name: World War Z Android APK
-# Rebuild after the WWZ memory-region crash fix.
 
 on:
   push:
-    branches: [world-war-z-android-support]
+    branches:
+      - world-war-z-android-support
     paths:
       - 'android/**'
       - 'dm/**'
@@ -33,11 +33,6 @@ jobs:
           set -euxo pipefail
           sudo apt-get update
           sudo apt-get install -y zsh cmake ninja-build git build-essential perl
-          command -v zsh
-          command -v curl
-          command -v shasum
-          command -v cmake
-          command -v ninja
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,56 +50,20 @@ jobs:
           set -o pipefail
           "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
-      - name: Regenerate shader chain headers for the checked-out tools
+      - name: Regenerate shader chain headers
         run: |
           set -euxo pipefail
           python3 dm/gfx/tools/dmsh_chain.py --header
           python3 dm/gfx/tools/vk_android_build.py --header
-          echo "===== Generated shader chain headers ====="
-          cat dm/gfx/nvn/dmsh_chain.h
-          cat dm/gfx/nvn/dmsh_chain_vk.h
           grep -F '#define DMSH_VK_CHAIN "' dm/gfx/nvn/dmsh_chain_vk.h
           grep -F '#define DMSH_VK_ABI "' dm/gfx/nvn/dmsh_chain_vk.h
-
       - name: Verify WWZ memory profile and SDK patch inputs
         run: |
           set -euxo pipefail
-          grep -F         run: |
-          set -euxo pipefail
-          zsh android/ondevice/build.sh "$RUNNER_TEMP/wwz-pack"
-          sh dm/peanuts/pack_worker/build.sh "$RUNNER_TEMP/wwz-pack/stage" "$RUNNER_TEMP/wwz-pack/py/prefix/include/python3.14"
-          test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libnxpack.so"
-          test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libdmsh_xlate.so"
-          test -s "$RUNNER_TEMP/wwz-pack/stage/lib/libSPIRV-Tools-shared.so"
-      - name: Build the World War Z test APK
-        working-directory: android/app
-        run: |
-          set -euxo pipefail
-          chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug -PnxGames=010099F013898000 -PnxApp=wwz -PnxLabel="Peanuts Native World War Z" -PnxPackStage="$RUNNER_TEMP/wwz-pack/stage"
-      - name: Verify APK
-        run: |
-          set -euxo pipefail
-          APK="android/app/build/outputs/apk/debug/nxnative-debug.apk"
-          find android/app -type f -name '*.apk' -size +0c -print
-          test -s "$APK"
-          file "$APK"
-          unzip -l "$APK" | grep -q "libnximport.so"
-          echo "Verified: libnximport.so is packaged in the WWZ APK"
-          sha256sum "$APK"
-      - name: Upload World War Z APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: world-war-z-android-arm64-bring-up
-          path: android/app/build/outputs/apk/debug/nxnative-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-stdalloc_cap\t0xE0000000' dm/games/010099F013898000/game.tsv
+          grep -F $'stdalloc_cap\t0xE0000000' dm/games/010099F013898000/game.tsv
           grep -F 'address region allocation failed' dm/host/hle_svc.c
-          grep -F 'AllocateAddressRegion' dm/games/010099F013898000/game.tsv || true
           git rev-parse HEAD
           df -h "$RUNNER_TEMP"
-
       - name: Build the on-device packer native stage
         run: |
           set -euxo pipefail
@@ -127,7 +86,6 @@ stdalloc_cap\t0xE0000000' dm/games/010099F013898000/game.tsv
           test -s "$APK"
           file "$APK"
           unzip -l "$APK" | grep -q "libnximport.so"
-          echo "Verified: libnximport.so is packaged in the WWZ APK"
           sha256sum "$APK"
       - name: Upload World War Z APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
