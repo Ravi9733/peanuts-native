@@ -16,3 +16,5 @@ sys_resource	0x2000000
 # No verified source-group rules yet: let the on-device splitter perform its full scan.
 shader_groups	
 shader_note	World War Z: Swarm SDC shader caches are read by shader_split.py; shader keys and pair coverage still need device-build verification
+# Keep room for the game's later 500 MiB address region after StandardAllocator.
+stdalloc_cap	0xE0000000
