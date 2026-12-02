@@ -1563,8 +1563,10 @@ def zip_shaders(path, rel, names, out):
                 if len(h) != 30 or h[:4] != ZIP: red(f'/{rel}/{nm}: invalid local ZIP header')
                 nlen, xlen = struct.unpack_from('<HH', h, 26)
                 z.fp.seek(info.header_offset + 30 + nlen + xlen)
-                d = z.fp.read(info.compress_size)
-                if len(d) != info.compress_size: red(f'/{rel}/{nm}: truncated stored SDC member')
+                # WWZ stored SDC entries can report a compressed size larger
+                # than their actual stored payload; read exactly the file size.
+                d = z.fp.read(info.file_size)
+                if len(d) != info.file_size: red(f'/{rel}/{nm}: truncated stored SDC member')
             else: d = zip_member(z, nm)
             label = f'/{rel}/{nm}'
             if is_wwz_sdc: out.extend(sdc_shaders(d, label))
