@@ -133,3 +133,5 @@ jobs:
             android/app/out/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild after correcting the World War Z SDK 10.4.1 patch fingerprints.
