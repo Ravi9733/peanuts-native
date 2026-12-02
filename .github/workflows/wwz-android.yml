@@ -10,6 +10,7 @@ on:
       - 'peanuts/scripts/ondevice-stage.sh'
       - 'scripts/**'
       - '.github/workflows/wwz-android.yml'
+      - '.github/workflows/wwz-ondevice-stage.yml'
 
 permissions:
   contents: read
