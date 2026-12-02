@@ -1,4 +1,5 @@
 name: World War Z Android APK
+# Rebuild after the WWZ memory-region crash fix.
 
 on:
   push:
