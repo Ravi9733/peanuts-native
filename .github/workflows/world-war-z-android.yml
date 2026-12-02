@@ -54,6 +54,17 @@ jobs:
           set -o pipefail
           "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Regenerate shader chain headers for the checked-out tools
+        run: |
+          set -euxo pipefail
+          python3 dm/gfx/tools/dmsh_chain.py --header
+          python3 dm/gfx/tools/vk_android_build.py --header
+          echo "===== Generated shader chain headers ====="
+          cat dm/gfx/nvn/dmsh_chain.h
+          cat dm/gfx/nvn/dmsh_chain_vk.h
+          grep -F '#define DMSH_VK_CHAIN "' dm/gfx/nvn/dmsh_chain_vk.h
+          grep -F '#define DMSH_VK_ABI "' dm/gfx/nvn/dmsh_chain_vk.h
+
       - name: Build the on-device packer native stage
         run: |
           set -euxo pipefail
