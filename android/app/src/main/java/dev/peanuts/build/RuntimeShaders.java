@@ -114,7 +114,7 @@ final class RuntimeShaders {
      */
     boolean capture(String titleId, File work, File game, File pack, int needGlslc, int needNvn, Prepare.Progress p, java.util.function.BooleanSupplier cancelled) throws IOException {
         File dir = captureDir(work);
-        if (captured(dir) >= needGlslc && capturedNvn(dir) >= needNvn) return true;
+        if (captured(dir) >= needGlslc && (needNvn < 0 ? capturedNvn(dir) > 0 : capturedNvn(dir) >= needNvn)) return true;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Finishing graphics setup could not make its folder. " + Prepare.RETRY_SHARE + "\n" + dir);
         // A game already running (the player's, perhaps another title) would count as this capture's start, and endGame() would then end it, unsaved
         if (gameAlive()) throw new IOException("Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry.");
@@ -135,12 +135,13 @@ final class RuntimeShaders {
                 int haveGlslc = captured(dir), haveNvn = capturedNvn(dir);
                 boolean alive = gameAlive();
                 seen |= alive;
-                if (haveGlslc >= needGlslc && haveNvn >= needNvn) { p.on(100, "Finishing graphics setup"); break; }
+                // needNvn < 0 means a one-time full WWZ boot capture: collect every missing NVN program until the game exits or the safety timeout.
+                if (haveGlslc >= needGlslc && (needNvn < 0 ? false : haveNvn >= needNvn)) { p.on(100, "Finishing graphics setup"); break; }
                 long t = SystemClock.elapsedRealtime() - t0;
                 if (seen && !alive) { Log.w(TAG, "capture: game ended with GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn); break; }
                 if (!seen && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
                 if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + " of " + need + " after " + t / 1000 + " s"); break; }
-                long totalNeed = (long) needGlslc + needNvn, totalHave = Math.min(needGlslc, haveGlslc) + Math.min(needNvn, haveNvn);
+                long totalNeed = (long) needGlslc + Math.max(0, needNvn), totalHave = Math.min(needGlslc, haveGlslc) + Math.min(Math.max(0, needNvn), haveNvn);
                 p.on((int) Math.min(95, 5 + totalHave * 90L / Math.max(1L, totalNeed)),
                         String.format(java.util.Locale.ROOT, "Finishing graphics setup: GLSLC %,d/%,d · NVN %,d/%,d", haveGlslc, needGlslc, haveNvn, needNvn));
             }
@@ -149,7 +150,7 @@ final class RuntimeShaders {
         }
         File error = ShaderCapture.error(dir);
         if (error.isFile()) throw new IOException("Finishing graphics setup stopped. " + Prepare.RETRY_SHARE + "\n" + new String(Files.readAllBytes(error.toPath()), StandardCharsets.UTF_8));
-        return captured(dir) >= needGlslc && capturedNvn(dir) >= needNvn;
+        return captured(dir) >= needGlslc && (needNvn < 0 ? capturedNvn(dir) > 0 : capturedNvn(dir) >= needNvn);
     }
 
     /** Points the packer's tools at the capture folder and sets the job back to its split step, so Prepare resumes it from there */
