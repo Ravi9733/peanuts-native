@@ -1,0 +1,85 @@
+name: Tintin Reporter Android APK
+
+on:
+  push:
+    branches: [tintin-reporter-android-support]
+    paths:
+      - ".github/workflows/tintin-android.yml"
+      - "android/**"
+      - "dm/**"
+      - "scripts/**"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tintin-android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - name: Checkout Tintin branch
+        uses: actions/checkout@v4
+        with:
+          ref: tintin-reporter-android-support
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Build on-device packer stage
+        shell: zsh {0}
+        run: |
+          zsh android/ondevice/build.sh "$RUNNER_TEMP/tintin-packer" all
+
+      - name: Build Tintin test APK
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fontenv"
+          "$RUNNER_TEMP/fontenv/bin/pip" install fonttools
+          export PATH="$RUNNER_TEMP/fontenv/bin:$PATH"
+          cd android/app
+          ./gradlew --no-daemon \
+            -PnxPackStage="$RUNNER_TEMP/tintin-packer/stage" \
+            -PnxApp=tintin \
+            -PnxLabel="Tintin Reporter Native" \
+            -PnxGames=0100E9001A94C000 \
+            apk
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          test -s android/app/out/nxnative-android-tintin.apk
+          ls -lh android/app/out/nxnative-android-tintin.apk
+          shasum -a 256 android/app/out/nxnative-android-tintin.apk
+
+      - name: Upload Tintin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tintin-reporter-android-apk
+          path: android/app/out/nxnative-android-tintin.apk
+          if-no-files-found: error
+          retention-days: 21
