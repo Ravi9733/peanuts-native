@@ -20,13 +20,20 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 120
+    # Linux hosted runners are available without waiting for the macOS pool.
+    # The packer cross-compiles ARM64 Android libraries with the installed NDK.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
     steps:
       - name: Checkout Tintin branch
         uses: actions/checkout@v4
         with:
           ref: tintin-reporter-android-support
+
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build clang lld build-essential zlib1g-dev python3-venv curl git perl
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -62,7 +69,7 @@ jobs:
           "$RUNNER_TEMP/fontenv/bin/pip" install fonttools
           export PATH="$RUNNER_TEMP/fontenv/bin:$PATH"
           cd android/app
-          ./gradlew --no-daemon \
+          ./gradlew --no-daemon --max-workers=2 \
             -PnxPackStage="$RUNNER_TEMP/tintin-packer/stage" \
             -PnxApp=tintin \
             -PnxLabel="Tintin Reporter Native" \
@@ -74,7 +81,7 @@ jobs:
         run: |
           test -s android/app/out/nxnative-android-tintin.apk
           ls -lh android/app/out/nxnative-android-tintin.apk
-          shasum -a 256 android/app/out/nxnative-android-tintin.apk
+          sha256sum android/app/out/nxnative-android-tintin.apk
 
       - name: Upload Tintin APK
         uses: actions/upload-artifact@v4
