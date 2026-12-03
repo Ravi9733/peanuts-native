@@ -9,6 +9,7 @@ on:
       - "dm/**"
       - "scripts/**"
       - "pyproject.toml"
+      - "peanuts/**"
   workflow_dispatch:
 
 permissions:
@@ -64,6 +65,9 @@ jobs:
         shell: zsh {0}
         run: |
           zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/tintin-packer" all
+
+      - name: Generate game catalog for the app
+        run: python3 peanuts/scripts/games_catalog.py
 
       - name: Build Tintin test APK
         shell: bash
