@@ -1,4 +1,5 @@
 name: World War Z Android APK
+# Rebuild the WWZ arm64 APK after Android 16 capture-process lifecycle fix.
 
 on:
   push:
