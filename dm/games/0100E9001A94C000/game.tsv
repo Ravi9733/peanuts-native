@@ -1,0 +1,23 @@
+title_id	0100E9001A94C000
+program_id	0100E9001A94C000
+name	Tintin Reporter: Cigars of the Pharaoh
+
+# Update v1.3.0
+build	v196608 1.3.0	main=57b6b2062ec8c38aa4b71037eab406bf sdk=a5cb2175cad2ca2afdd4c13577dbd079 subsdk0=220d36873cbb6d5dc39a9a37127ea80d
+package	196608
+shader_versions	196608
+
+modules	main subsdk0 sdk
+romfs_marker	Cigars/Content/Paks/pakchunk0-Switch.pak
+
+# Provisional Unreal memory layout; requires device validation.
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x5000000
+
+shader_groups	GlobalShaderCache-=global ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Tintin Reporter UE4 Switch shader extraction pending
+
+status	bring-up
