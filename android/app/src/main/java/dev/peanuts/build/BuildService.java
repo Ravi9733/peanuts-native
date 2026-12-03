@@ -799,7 +799,7 @@ public final class BuildService extends Service {
         File rebuilt = stepPrepare(r, dump);
         int leftGlslc = RuntimeShaders.missing(jobFile);
         int leftNvn = RuntimeShaders.missingStaticInPack(this, r.titleId, rebuilt);
-        int runtimeLeft = RuntimeShaders.missingInPack(this, r.titleId, rebuilt);
+        int runtimeLeft = runtime ? RuntimeShaders.missingInPack(this, r.titleId, rebuilt) : 0;
         if (leftNvn > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d file-based NVN shaders still missing. ", leftNvn) + Prepare.RETRY_SHARE);
         if (runtimeLeft > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d boot-generated shaders still missing, so some text or graphics may not show. ", runtimeLeft) + Prepare.RETRY_SHARE);
         if (leftGlslc > 0 && (leftGlslc < needGlslc || beforeGlslc >= needGlslc)) {
