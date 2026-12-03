@@ -189,19 +189,19 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         pausedView.setOnClickListener(v -> unpause());
         root.addView(pausedView, root.indexOfChild(handle), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         panelHint(root);
+        // PEANUTS: start the capture-only foreground hold before creating the Vulkan surface.
+        // Surface creation can begin the long boot immediately; starting the service afterwards
+        // leaves a window in which Android 16 can classify :game as cached and kill it.
+        boolean shaderCapture = dev.peanuts.build.ShaderCapture.active(this);
+        if (shaderCapture) dev.peanuts.GameHold.start(this, getIntent().getStringExtra("name"));
         dev.peanuts.build.ShaderCapture.cover(this, root);   // PEANUTS: internal shader preparation stays behind a progress screen
         root.setOnApplyWindowInsetsListener((v, in) -> { insetOverlay(in); return in; });   // again whenever the insets change (a turn, a fold)
         setContentView(root);
         dev.peanuts.TvPicture.fit(this);   // PEANUTS: on a TV or monitor, a picture of at most 1080 lines and the TV's game mode (#358)
         immersive();
-        if (!dev.peanuts.build.ShaderCapture.active(this)) {   // PEANUTS: preparation is not a play session
+        if (!shaderCapture) {   // PEANUTS: preparation is not a play session
             dev.peanuts.Companion.start(this, getIntent().getStringExtra("name"));   // PEANUTS: the companion on the second display
             dev.peanuts.launch.RecentGames.touch(this, getIntent().getStringExtra("peanuts_list_id") != null ? getIntent().getStringExtra("peanuts_list_id") : id, getIntent().getStringExtra("name"));   // PEANUTS: last-3-played dynamic shortcuts (LAUNCHERS.md), by the title ID the list holds (an edition's start: MainActivity.start)
-        } else {
-            // PEANUTS: capture boots are not play sessions, so Companion.start() is deliberately skipped.
-            // They still need a foreground-process hold: Android 16 otherwise demotes the :game
-            // process during the long, opaque shader-capture boot and may kill it before NVN dumps land.
-            dev.peanuts.GameHold.start(this, getIntent().getStringExtra("name"));
         }   // PEANUTS
         TextInput.screen(this);
         CtrlScreen.screen(this);   // the controller applet's join screen shows on this screen (again, when the game was waiting on it as the screen was recreated)
