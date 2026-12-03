@@ -47,7 +47,7 @@ public final class ShaderCapture {
         env.add("DM_SAVE=" + a.getIntent().getStringExtra(SAVE));
         env.add("DM_GLSLC_CAPTURE=" + a.getIntent().getStringExtra(DIR));
         // Keep NVN captures separate from GLSLC captures; the host writes *.ctl/*.code here.
-        env.add("DM_NVN_SHDUMP=" + new File(a.getIntent().getStringExtra(DIR), "nvn_shdump").getPath());
+        env.add("DM_NVN_SHDUMP=" + a.getIntent().getStringExtra(DIR) + "/nvn_shdump");
         env.add("DM_AUDIO=0");
         env.add("PN_COMPANION=off");
         // The empty save can leave a game on a first-run screen that waits for a button (issue #111): the profile's presses get it past
