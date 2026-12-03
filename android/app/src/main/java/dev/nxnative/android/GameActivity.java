@@ -1035,6 +1035,23 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if (!testApp() && user.removeIf(kv -> kv.startsWith("DM_TEST_CRASH="))) unknownNotes.add("[nxlaunch] DM_TEST_CRASH not taken: the test app only");
             env.addAll(user);
             dev.peanuts.build.ShaderCapture.environment(this, env);   // PEANUTS: isolated silent capture, after user overrides
+            // WWZ black-screen recovery: save NVN programs the profile's offline map did not contain.
+            // shader_split.py consumes this exact <version dir>/nvn_shdump folder on the next Prepare.
+            if ("010099F013898000".equalsIgnoreCase(id) && !env.stream().anyMatch(kv -> kv.startsWith("DM_NVN_SHDUMP="))) {
+                File romfsDir = new File(romfs);
+                File versionDir = romfsDir.isDirectory() ? romfsDir.getParentFile() : null;
+                if (versionDir != null) {
+                    File dumpDir = new File(versionDir, "nvn_shdump");
+                    if ((dumpDir.isDirectory() || dumpDir.mkdirs()) && dumpDir.canWrite()) {
+                        env.add("DM_NVN_SHDUMP=" + dumpDir.getAbsolutePath());
+                        unknownNotes.add("[nxlaunch] WWZ missing-shader capture enabled: " + dumpDir.getAbsolutePath() + " (play through the black-screen scene, then exit and Prepare again)");
+                    } else {
+                        unknownNotes.add("[nxlaunch] WWZ missing-shader capture could not create a writable folder: " + dumpDir.getAbsolutePath());
+                    }
+                } else {
+                    unknownNotes.add("[nxlaunch] WWZ missing-shader capture not enabled: RomFS is not an extracted folder");
+                }
+            }
             for (String k : Readiness.unknownSwitches(user, KNOWN_SWITCHES)) unknownNotes.add(Readiness.unknownLine(k, switchFrom(k, files, id), KNOWN_SWITCHES));
             boolean stretch = false;
             String testCrash = null;
