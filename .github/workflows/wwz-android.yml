@@ -3,7 +3,7 @@ name: World War Z Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [world-war-z-android-support]
+    branches: [world-war-z-android-support, wwz-black-screen-shader-capture]
     paths:
       - 'android/**'
       - 'dm/**'
