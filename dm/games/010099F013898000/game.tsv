@@ -8,16 +8,16 @@ package	v0
 android_builds	v0
 shader_versions	v0
 modules	main subsdk0 sdk
-mem_reserve	0x200000000
-mem_alias	0x1D8000000
+mem_reserve	0x280000000
+mem_alias	0x258000000
 mem_stack	0x10000000
 app_pool	0xCD500000
 sys_resource	0x2000000
 # No verified source-group rules yet: let the on-device splitter perform its full scan.
 shader_groups	
 shader_note	World War Z: Swarm SDC shader caches are read by shader_split.py; shader keys and pair coverage still need device-build verification
-# The first Android boot ran out of alias address space after StandardAllocator: a later
-# AllocateAddressRegion failed and its unchecked result reached AllocateMemoryPages.
-# Add another 1 GiB of virtual alias space while preserving the 256 MiB stack and 384 MiB heap.
+# World War Z reached +7.27 GiB of its 7.38 GiB alias region before the first-frame SIGSEGV.
+# The main module ignores AllocateAddressRegion's result before using its output pointer.
+# Add 2 GiB of virtual alias headroom while preserving the 256 MiB stack and 384 MiB heap.
 # This is virtual address space; physical pages remain bounded by the application pool.
 stdalloc_cap	0xE0000000
