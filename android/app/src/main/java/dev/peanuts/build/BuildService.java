@@ -777,8 +777,13 @@ public final class BuildService extends Service {
         catch (IOException e) { log("runtime shaders: cannot read profile for " + name + " (" + e.getMessage() + "); no GLSLC capture"); runtime = false; }
         int needGlslc = runtime ? RuntimeShaders.missing(jobFile) : 0;
         int needNvn = RuntimeShaders.missingStaticInPack(this, r.titleId, pack);
-        if (needGlslc <= 0 && needNvn <= 0) return pack;
-        log("graphics setup: capturing " + needGlslc + " boot GLSLC shaders and " + needNvn + " missing file-based NVN shaders");
+        // WWZ has no shipped shader_map.tsv yet: its missing NVN keys are only observable when the game binds programs.
+        // Do one full boot capture on the first build, then reuse those dumps on subsequent Prepare runs.
+        if (needNvn == 0 && "010099F013898000".equalsIgnoreCase(r.titleId)
+                && RuntimeShaders.capturedNvn(RuntimeShaders.captureDir(work)) == 0) needNvn = -1;
+        if (needGlslc <= 0 && needNvn == 0) return pack;
+        log("graphics setup: capturing " + needGlslc + " boot GLSLC shaders and "
+                + (needNvn < 0 ? "all missing WWZ NVN shaders" : needNvn + " missing file-based NVN shaders"));
         int beforeGlslc = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
         int beforeNvn = RuntimeShaders.capturedNvn(RuntimeShaders.captureDir(work));
         boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, needGlslc, needNvn,
