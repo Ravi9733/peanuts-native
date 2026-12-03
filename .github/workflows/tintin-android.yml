@@ -41,6 +41,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
