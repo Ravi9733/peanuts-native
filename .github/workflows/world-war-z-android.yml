@@ -60,8 +60,8 @@ jobs:
       - name: Verify WWZ memory profile and SDK patch inputs
         run: |
           set -euxo pipefail
-          grep -F  dm/games/010099F013898000/game.tsv
-          grep -F  dm/games/010099F013898000/game.tsv
+          grep -F 'mem_reserve	0x280000000' dm/games/010099F013898000/game.tsv
+          grep -F 'mem_alias	0x258000000' dm/games/010099F013898000/game.tsv
           grep -F $'stdalloc_cap\t0xE0000000' dm/games/010099F013898000/game.tsv
           grep -F 'address region allocation failed' dm/host/hle_svc.c
           git rev-parse HEAD
