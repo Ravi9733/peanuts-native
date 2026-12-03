@@ -60,7 +60,7 @@ jobs:
       - name: Build on-device packer stage
         shell: zsh {0}
         run: |
-          zsh android/ondevice/build.sh "$RUNNER_TEMP/tintin-packer" all
+          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/tintin-packer" all
 
       - name: Build Tintin test APK
         shell: bash
