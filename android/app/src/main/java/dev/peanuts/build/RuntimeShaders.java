@@ -143,7 +143,7 @@ final class RuntimeShaders {
                 if (t > CAPTURE_MS) { Log.w(TAG, "capture: GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn + " after " + t / 1000 + " s"); break; }
                 long totalNeed = (long) needGlslc + Math.max(0, needNvn), totalHave = Math.min(needGlslc, haveGlslc) + Math.min(Math.max(0, needNvn), haveNvn);
                 p.on((int) Math.min(95, 5 + totalHave * 90L / Math.max(1L, totalNeed)),
-                        String.format(java.util.Locale.ROOT, "Finishing graphics setup: GLSLC %,d/%,d · NVN %,d/%,d", haveGlslc, needGlslc, haveNvn, needNvn));
+                        String.format(java.util.Locale.ROOT, "Finishing graphics setup: GLSLC %,d/%,d | NVN %,d/%,d", haveGlslc, needGlslc, haveNvn, needNvn));
             }
         } finally {
             endGame();   // also on cancellation, a start failure or timeout
