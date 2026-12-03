@@ -771,34 +771,44 @@ public final class BuildService extends Service {
             log("runtime shaders: " + e);
             return pack;
         }
-        int need = RuntimeShaders.missing(jobFile);
         if (!jobFile.isFile()) return pack;
         boolean runtime;
         try { runtime = RuntimeShaders.compilesAtRunTime(this, r.titleId); }
-        catch (IOException e) { log("runtime shaders: cannot tell whether " + name + " compiles shaders at run time (" + e.getMessage() + "); no capture"); return pack; }   // an APK without this title's profile: as before the detector, the build goes on
-        if (!runtime) { log("runtime shaders: " + need + " missing from the pack of " + name + ", but the title compiles none at run time: nothing to capture"); return pack; }
-        need = Math.max(need, RuntimeShaders.missingInPack(this, r.titleId, pack));
-        if (need <= 0) return pack;
-        log("runtime shaders: " + need + " missing from the pack of " + name + ": capturing");
-        int before = RuntimeShaders.captured(RuntimeShaders.captureDir(work));   // captures an earlier build already made
-        boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, need, (pct, detail) -> progress("prepare", PREPARE_END - 5 + pct * 5 / 100, detail), () -> cancelled);
+        catch (IOException e) { log("runtime shaders: cannot read profile for " + name + " (" + e.getMessage() + "); no GLSLC capture"); runtime = false; }
+        int needGlslc = runtime ? RuntimeShaders.missing(jobFile) : 0;
+        int needNvn = RuntimeShaders.missingStaticInPack(this, r.titleId, pack);
+        // WWZ has no shipped shader_map.tsv yet: its missing NVN keys are only observable when the game binds programs.
+        // Do one full boot capture on the first build, then reuse those dumps on subsequent Prepare runs.
+        if (needNvn == 0 && "010099F013898000".equalsIgnoreCase(r.titleId)
+                && RuntimeShaders.capturedNvn(RuntimeShaders.captureDir(work)) == 0) needNvn = -1;
+        if (needGlslc <= 0 && needNvn == 0) return pack;
+        log("graphics setup: capturing " + needGlslc + " boot GLSLC shaders and "
+                + (needNvn < 0 ? "all missing WWZ NVN shaders" : needNvn + " missing file-based NVN shaders"));
+        int beforeGlslc = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+        int beforeNvn = RuntimeShaders.capturedNvn(RuntimeShaders.captureDir(work));
+        boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, needGlslc, needNvn,
+                (pct, detail) -> progress("prepare", PREPARE_END - 5 + pct * 5 / 100, detail), () -> cancelled);
         if (cancelled) throw new IOException("Build cancelled.");
-        if (!enough) {
-            int have = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
-            if (have == 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped before it got any of the %,d shaders it needs. ", need) + Prepare.RETRY_SHARE);
-            log("runtime shaders: only " + have + " of " + need + " captured; re-running the job with those");
-        }
+        int haveGlslc = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+        int haveNvn = RuntimeShaders.capturedNvn(RuntimeShaders.captureDir(work));
+        if (!enough && haveGlslc == 0 && haveNvn == 0)
+            throw new IOException("Finishing graphics setup stopped before capturing any missing shaders. " + Prepare.RETRY_SHARE);
+        if (!enough) log("graphics setup: partial capture GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn + "; retrying preparation with captured shaders");
         RuntimeShaders.rerun(work, jobFile);
         progress("prepare", IMPORT_END, "Finishing graphics setup");
         File rebuilt = stepPrepare(r, dump);
-        int left = RuntimeShaders.missing(jobFile);
-        int runtimeLeft = RuntimeShaders.missingInPack(this, r.titleId, rebuilt);
-        if (runtimeLeft > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d shaders still missing, so some text or graphics may not show. ", runtimeLeft) + Prepare.RETRY_SHARE);
-        // Shaders still missing after the capture: when the capture made a difference (fewer missing), or its captures were already there from an earlier
-        // build, the rest are not run-time shaders (no game run makes them, as Mario Kart 8 Deluxe's 135 of another version): the pack is kept, with a log
-        // line, instead of asking for a Build again that could never get further. Only a capture that changed nothing on its first try is an error.
-        if (left > 0 && (left < need || before >= need)) { log("runtime shaders: " + left + " of " + name + "'s shaders are still missing after the capture; they are not made at run time, the pack is kept"); return rebuilt; }
-        if (left > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d shaders still missing, so some text or graphics may not show. ", left) + Prepare.RETRY_SHARE);
+        int leftGlslc = RuntimeShaders.missing(jobFile);
+        int leftNvn = RuntimeShaders.missingStaticInPack(this, r.titleId, rebuilt);
+        int runtimeLeft = runtime ? RuntimeShaders.missingInPack(this, r.titleId, rebuilt) : 0;
+        if (leftNvn > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d file-based NVN shaders still missing. ", leftNvn) + Prepare.RETRY_SHARE);
+        if (runtimeLeft > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d boot-generated shaders still missing, so some text or graphics may not show. ", runtimeLeft) + Prepare.RETRY_SHARE);
+        if (leftGlslc > 0 && (leftGlslc < needGlslc || beforeGlslc >= needGlslc)) {
+            log("runtime shaders: " + leftGlslc + " of " + name + "'s boot-generated shaders remain; they were not emitted during capture, keeping the rebuilt pack");
+            return rebuilt;
+        }
+        if (leftGlslc > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d boot-generated shaders still missing. ", leftGlslc) + Prepare.RETRY_SHARE);
+        if (beforeNvn >= needNvn && needNvn > 0 && haveNvn == beforeNvn)
+            log("NVN capture added no new shader dumps; the rebuilt static shader map was nevertheless checked");
         return rebuilt;
     }
 

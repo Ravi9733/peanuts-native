@@ -5,7 +5,7 @@ name: peanuts
 on:
   pull_request:
   push:
-    branches: [main, biomutant-android-support]
+    branches: [main, biomutant-android-support, world-war-z-android-support]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,8 @@ jobs:
           cache-dependency-path: .github/requirements/lint.txt
       - name: Install the packages the tools import
         run: python -m pip install -r .github/requirements/lint.txt
+      - name: Python syntax (shader tools)
+        run: python -m py_compile dm/gfx/tools/shader_split.py scripts/wwz_sdc_validate.py scripts/wwz_diagnose.py
       - name: Tests (peanuts/tests)
         run: |
           fail=0

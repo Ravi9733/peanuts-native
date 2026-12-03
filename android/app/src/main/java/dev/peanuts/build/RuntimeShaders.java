@@ -82,6 +82,12 @@ final class RuntimeShaders {
         return RuntimeShaderMap.missing(c.getAssets().open("pack/tools.zip"), titleId, library);
     }
 
+    /** File-based NVN shaders absent from the Vulkan library (distinct from GLSLC boot-time outputs). */
+    static int missingStaticInPack(Context c, String titleId, File pack) throws IOException {
+        File library = new File(pack, "shaders/v-" + dev.nxnative.android.BuildConfig.NX_DMSH_VK_CHAIN + "/dmsh_vk.lib");
+        return RuntimeShaderMap.missingStatic(c.getAssets().open("pack/tools.zip"), titleId, library);
+    }
+
     /** The buttons the title's capture boot presses (RuntimeShaderMap.captureKeys), "" for none or an APK without the profile */
     static String captureKeys(Context c, String titleId) {
         try { return RuntimeShaderMap.captureKeys(c.getAssets().open("pack/tools.zip"), titleId); }
@@ -95,13 +101,20 @@ final class RuntimeShaders {
         return l == null ? 0 : l.length;
     }
 
+    /** Complete NVN dumps require both halves; orphan .ctl/.code files must not satisfy the counter. */
+    static int capturedNvn(File dir) {
+        File nvn = new File(dir, "nvn_shdump");
+        String[] l = nvn.list((d, n) -> n.endsWith(".ctl") && new File(d, n.substring(0, n.length() - 4) + ".code").isFile());
+        return l == null ? 0 : l.length;
+    }
+
     /**
      * Captures the game's run-time shaders when the capture folder holds fewer than {@code need}; returns true when the folder has enough afterwards.
      * {@code game} and {@code pack} are the prepared input and pack; {@code cancelled} ends the wait early.
      */
-    boolean capture(String titleId, File work, File game, File pack, int need, Prepare.Progress p, java.util.function.BooleanSupplier cancelled) throws IOException {
+    boolean capture(String titleId, File work, File game, File pack, int needGlslc, int needNvn, Prepare.Progress p, java.util.function.BooleanSupplier cancelled) throws IOException {
         File dir = captureDir(work);
-        if (captured(dir) >= need) return true;
+        if (captured(dir) >= needGlslc && (needNvn < 0 ? capturedNvn(dir) > 0 : capturedNvn(dir) >= needNvn)) return true;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Finishing graphics setup could not make its folder. " + Prepare.RETRY_SHARE + "\n" + dir);
         // A game already running (the player's, perhaps another title) would count as this capture's start, and endGame() would then end it, unsaved
         if (gameAlive()) throw new IOException("Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry.");
@@ -119,22 +132,25 @@ final class RuntimeShaders {
             boolean seen = false;
             while (!cancelled.getAsBoolean()) {
                 SystemClock.sleep(1000);
-                int have = captured(dir);
+                int haveGlslc = captured(dir), haveNvn = capturedNvn(dir);
                 boolean alive = gameAlive();
                 seen |= alive;
-                if (have >= need) { p.on(100, "Finishing graphics setup"); break; }
+                // needNvn < 0 means a one-time full WWZ boot capture: collect every missing NVN program until the game exits or the safety timeout.
+                if (haveGlslc >= needGlslc && (needNvn < 0 ? false : haveNvn >= needNvn)) { p.on(100, "Finishing graphics setup"); break; }
                 long t = SystemClock.elapsedRealtime() - t0;
-                if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + " of " + need); break; }
+                if (seen && !alive) { Log.w(TAG, "capture: game ended with GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn); break; }
                 if (!seen && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
-                if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + " of " + need + " after " + t / 1000 + " s"); break; }
-                p.on((int) Math.min(95, 5 + have * 90L / Math.max(1, need)), String.format(java.util.Locale.ROOT, "Finishing graphics setup: %,d of %,d", have, need));
+                if (t > CAPTURE_MS) { Log.w(TAG, "capture: GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn + " after " + t / 1000 + " s"); break; }
+                long totalNeed = (long) needGlslc + Math.max(0, needNvn), totalHave = Math.min(needGlslc, haveGlslc) + Math.min(Math.max(0, needNvn), haveNvn);
+                p.on((int) Math.min(95, 5 + totalHave * 90L / Math.max(1L, totalNeed)),
+                        String.format(java.util.Locale.ROOT, "Finishing graphics setup: GLSLC %,d/%,d | NVN %,d/%,d", haveGlslc, needGlslc, haveNvn, needNvn));
             }
         } finally {
             endGame();   // also on cancellation, a start failure or timeout
         }
         File error = ShaderCapture.error(dir);
         if (error.isFile()) throw new IOException("Finishing graphics setup stopped. " + Prepare.RETRY_SHARE + "\n" + new String(Files.readAllBytes(error.toPath()), StandardCharsets.UTF_8));
-        return captured(dir) >= need;
+        return captured(dir) >= needGlslc && (needNvn < 0 ? capturedNvn(dir) > 0 : capturedNvn(dir) >= needNvn);
     }
 
     /** Points the packer's tools at the capture folder and sets the job back to its split step, so Prepare resumes it from there */
@@ -142,7 +158,9 @@ final class RuntimeShaders {
         File od = jobFile.getParentFile();
         File env = new File(od, "env.txt");
         String text = env.isFile() ? new String(Files.readAllBytes(env.toPath()), StandardCharsets.UTF_8) : "";
-        Files.write(env.toPath(), withLine(text, ENV + "=" + captureDir(work).getPath()).getBytes(StandardCharsets.UTF_8));
+        text = withLine(text, ENV + "=" + captureDir(work).getPath());
+        text = withLine(text, "DM_NVN_SHDUMP_DIR=" + new File(captureDir(work), "nvn_shdump").getPath());
+        Files.write(env.toPath(), text.getBytes(StandardCharsets.UTF_8));
         try {
             JSONObject o = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
             JSONObject steps = o.optJSONObject("steps");

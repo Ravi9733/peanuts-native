@@ -51,6 +51,14 @@ CUTS = {
     (0x145bfc, '08fca752', '087ca052', 'AddressRegionManager constructor: node area limit mov w8,#0x3fe00000 → mov w8,#0x3e00000'),
     (0x145c68, '09fca752', '097ca052', 'AddressRegionManager constructor: length of the node area registered as an occupied region mov w9,#0x3fe00000 → mov w9,#0x3e00000'),
   ],
+
+  # World War Z SDK 10.4.1 (d9add76f): verified constructor and VammManager offsets
+  # from the SDK build survey. Keep the 32 MB large-region alignment of this implementation.
+  'd9add76fc264863d85fbbd1d70076c76': [
+    (0x340ea0, 'e8230b32', '087ca052', 'AddressRegionManager node-area limit: 1 GB to 62 MB'),
+    (0x340f3c, 'e9230b32', '097ca052', 'AddressRegionManager occupied node-area length: 1 GB to 62 MB'),
+    (0x34109c, 'ea030232', '0a40a052', 'AllocateAddressRegion: align regions of 1 GB and more to 32 MB'),
+  ],
 }
 
 # SDK-wide function patches (dm/tools/nso_match.py): the two fixes above that hold for any game on an iPhone's small address space, for every game's sdk of a build with no CUTS
