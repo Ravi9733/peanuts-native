@@ -142,7 +142,9 @@ final class RuntimeShaders {
         File od = jobFile.getParentFile();
         File env = new File(od, "env.txt");
         String text = env.isFile() ? new String(Files.readAllBytes(env.toPath()), StandardCharsets.UTF_8) : "";
-        Files.write(env.toPath(), withLine(text, ENV + "=" + captureDir(work).getPath()).getBytes(StandardCharsets.UTF_8));
+        text = withLine(text, ENV + "=" + captureDir(work).getPath());
+        text = withLine(text, "DM_NVN_SHDUMP_DIR=" + new File(captureDir(work), "nvn_shdump").getPath());
+        Files.write(env.toPath(), text.getBytes(StandardCharsets.UTF_8));
         try {
             JSONObject o = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
             JSONObject steps = o.optJSONObject("steps");
