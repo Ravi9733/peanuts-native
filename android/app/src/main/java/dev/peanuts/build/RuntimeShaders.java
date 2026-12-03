@@ -140,7 +140,7 @@ final class RuntimeShaders {
                 long t = SystemClock.elapsedRealtime() - t0;
                 if (seen && !alive) { Log.w(TAG, "capture: game ended with GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn); break; }
                 if (!seen && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
-                if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + " of " + need + " after " + t / 1000 + " s"); break; }
+                if (t > CAPTURE_MS) { Log.w(TAG, "capture: GLSLC " + haveGlslc + "/" + needGlslc + ", NVN " + haveNvn + "/" + needNvn + " after " + t / 1000 + " s"); break; }
                 long totalNeed = (long) needGlslc + Math.max(0, needNvn), totalHave = Math.min(needGlslc, haveGlslc) + Math.min(Math.max(0, needNvn), haveNvn);
                 p.on((int) Math.min(95, 5 + totalHave * 90L / Math.max(1L, totalNeed)),
                         String.format(java.util.Locale.ROOT, "Finishing graphics setup: GLSLC %,d/%,d · NVN %,d/%,d", haveGlslc, needGlslc, haveNvn, needNvn));
