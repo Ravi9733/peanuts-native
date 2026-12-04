@@ -1,0 +1,85 @@
+name: Europa Android APK
+
+on:
+  push:
+    branches: [europa-android-bringup]
+    paths:
+      - 'android/**'
+      - 'dm/**'
+      - 'scripts/**'
+      - '.github/workflows/europa-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: europa-android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Europa bring-up APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install host build prerequisites
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build git build-essential perl
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Android NDK, CMake, platform and build tools
+        run: |
+          set -euxo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager | head -n 1)"
+          test -x "${SDKMANAGER}"
+          set +o pipefail
+          yes | "${SDKMANAGER}" --licenses >/dev/null
+          set -o pipefail
+          "${SDKMANAGER}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Check Android profile registry
+        run: python3 dm/tools/tests/test_android_games.py
+      - name: Build the on-device packer native stage
+        run: |
+          set -euxo pipefail
+          zsh android/ondevice/build.sh "$RUNNER_TEMP/europa-pack"
+          sh dm/peanuts/pack_worker/build.sh "$RUNNER_TEMP/europa-pack/stage" "$RUNNER_TEMP/europa-pack/py/prefix/include/python3.14"
+          test -s "$RUNNER_TEMP/europa-pack/stage/lib/libnxpack.so"
+          test -s "$RUNNER_TEMP/europa-pack/stage/lib/libdmsh_xlate.so"
+          test -s "$RUNNER_TEMP/europa-pack/stage/lib/libSPIRV-Tools-shared.so"
+      - name: Build Europa Android test APK
+        working-directory: android/app
+        run: |
+          set -euxo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug \
+            -PnxGames=0100C8E01DD16000 -PnxApp=europa -PnxLabel="Peanuts Native Europa" \
+            -PnxPackStage="$RUNNER_TEMP/europa-pack/stage"
+      - name: Verify Europa APK and native libraries
+        run: |
+          set -euxo pipefail
+          APK="$(find android/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -size +0c | head -n 1)"
+          test -n "$APK"
+          file "$APK"
+          unzip -l "$APK" | grep -q "libnxhost_0100C8E01DD16000.so"
+          unzip -l "$APK" | grep -q "libnxlaunch_0100C8E01DD16000.so"
+          unzip -l "$APK" | grep -q "libnximport.so"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: europa-android-arm64-bring-up
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
