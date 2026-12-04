@@ -1,0 +1,16 @@
+# Europa Switch base build. Android bring-up; first boot and Vulkan rendering are unverified.
+title_id	0100C8E01DD16000
+program_id	0100C8E01DD16000
+name	Europa
+build	v0	unknown	main=3f2e96a4396944a1c60d83e9127e4b6e	sdk=311deab1f062b504f3d646a49ddcd4e8	subsdk0=2f9e7f4ec017bb00e214af7c2fd70f4b
+package	v0
+shader_versions	v0
+modules	main subsdk0 sdk
+romfs_marker	EuropaSwitch/Content/Paks/EuropaSwitch-Switch.pak
+# Provisional UE memory layout; all values require device validation.
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x5000000
+shader_note	Europa scan incomplete: 4 Oodle-compressed files remain unreadable; no verified shader library yet
