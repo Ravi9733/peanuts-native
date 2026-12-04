@@ -19,6 +19,6 @@ app_pool	0xCD500000
 sys_resource	0x5000000
 
 shader_groups	GlobalShaderCache-=global ShaderArchive-Global-=global ShaderArchive-=game
-shader_note	Tintin Reporter UE4 Switch shader extraction pending
+shader_note	Tintin UE4 Switch extraction complete: 34846 shaders; no PC shader pairing supplied
 
 status	bring-up
