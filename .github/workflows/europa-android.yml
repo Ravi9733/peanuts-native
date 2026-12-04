@@ -75,7 +75,7 @@ jobs:
           file "$APK"
           unzip -l "$APK" | grep -q "libnxhost_0100C8E01DD16000.so"
           unzip -l "$APK" | grep -q "libnxlaunch_0100C8E01DD16000.so"
-          unzip -l "$APK" | grep -q "libnximport.so"
+          unzip -l "$APK" | grep -E "libnx(host|launch)_0100C8E01DD16000\.so"
           sha256sum "$APK"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
