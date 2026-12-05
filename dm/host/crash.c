@@ -239,6 +239,17 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
         _exit(128 + sig);
     }
     funlockfile(stderr);
+    if (sig == SIGILL) {
+        uint32_t insn[4] = {0};
+        const uint64_t pc = PLAT_UC_PC(uc);
+        if (!plat_mem_read(pc, insn, sizeof insn)) {
+            fprintf(stderr, "[dm] sigill instruction pc=%#llx words=%08x %08x %08x %08x host_pac=%d\\n",
+                    (unsigned long long)pc, insn[0], insn[1], insn[2], insn[3], dm_host_has_pac());
+        } else {
+            fprintf(stderr, "[dm] sigill instruction pc=%#llx unreadable host_pac=%d\\n",
+                    (unsigned long long)pc, dm_host_has_pac());
+        }
+    }
     fprintf(stderr, "[dm] CRASH sig=%d", sig);
     off("addr", (uint64_t)si->si_addr); off("pc", PLAT_UC_PC(uc)); off("lr", PLAT_UC_LR(uc));
     fprintf(stderr, " sp=%#llx\n", (unsigned long long)PLAT_UC_SP(uc));
