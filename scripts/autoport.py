@@ -77,6 +77,8 @@ def install_generated_profile(candidate, profile_dir, existing_state, work_dir):
     backup = profile_dir.with_name(profile_dir.name + ".identity-only-backup")
     if staging.exists() or staging.is_symlink():
         raise RuntimeError(f"refusing to replace existing staging path: {staging}")
+    if profile_dir.is_symlink():
+        raise RuntimeError(f"refusing to replace a symlinked profile path: {profile_dir}")
     shutil.copytree(candidate, staging)
     if profile_dir.exists():
         if existing_state != "identity_only":
@@ -234,9 +236,10 @@ def main():
     profile_info = inspect_profile(profile_dir, title_id)
     profile_state = profile_info["state"]
     need_profile = args.survey or (args.android_pack and profile_state != "ready")
-    candidate = survey_input / f"{title_id}_build" / "profile" / title_id
+    candidate = None
     if need_profile:
-        profile_out = survey_input / f"{title_id}_build" / "profile"
+        profile_out = work_dir / "profile-output" / str(time.time_ns())
+        candidate = profile_out / title_id
         command = [
             sys.executable, str(ROOT / "scripts" / "build_ipa_from_nsp.py"),
             str(survey_input), "--title-id", title_id, "--profile-only", "--provisional",
