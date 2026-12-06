@@ -46,3 +46,16 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 ## First implementation
 
 `scripts/autoport.py` is the initial safe entry point. It inspects extracted dump layouts without changing game data or repository profiles. With `--survey`, it invokes the existing survey-only pipeline in a separate work directory. It does not claim that a survey or pack is a successful playable build.
+
+## Current command-line entry points
+
+- Inspect only: `python3 scripts/autoport.py "/path/to/game dump" --json`
+- Inspect and generate a provisional profile: `python3 scripts/autoport.py "/path/to/game dump" --survey`
+- Generate/reuse a profile and run Android code preparation: `python3 scripts/autoport.py "/path/to/game dump" --android-pack --code-only`
+- Run the full Android pack pipeline (including shaders when tools/cache are available): `python3 scripts/autoport.py "/path/to/game dump" --android-pack`
+- Skip shader compilation for a code-only bring-up: `--android-pack --no-shaders`
+- Classify a failed stage log: `python3 scripts/autoport_diagnose.py /path/to/android_pack.log --stage android_pack --json`
+
+The `--profile-only` mode in `build_ipa_from_nsp.py` runs the existing survey/profile-guess logic and stops before any iOS/macOS platform build. AutoPort uses it so Android preparation does not depend on Xcode.
+
+The current diagnosis module is deterministic triage, not an autonomous code-writing AI. A future repair agent must consume its evidence, propose a bounded patch, run tests in an isolated worktree, and never report a playable build without device validation.
