@@ -34,8 +34,8 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 ## Milestones
 
 - [x] Create an isolated development branch without changing the user's Jump Force branch.
-- [ ] Add a read-only game input inspector and survey launcher.
-- [ ] Add machine-readable stage reports and resumable job state.
+- [x] Add a read-only game input inspector and survey launcher.
+- [x] Add machine-readable stage reports and resumable job state.
 - [ ] Add compatibility fingerprint database and profile candidate generator.
 - [ ] Integrate Android packer with verified profile hand-off.
 - [ ] Add shader pipeline orchestration and validation.
@@ -45,7 +45,7 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 
 ## First implementation
 
-`scripts/autoport.py` is the initial safe entry point. It inspects extracted dump layouts without changing game data or repository profiles. With `--survey`, it invokes the existing survey-only pipeline in a separate work directory. It does not claim that a survey or pack is a successful playable build.
+`scripts/autoport.py` is the initial safe entry point. It inspects extracted dump layouts without changing game data or repository profiles. With `--survey`, it invokes the profile-only survey path in a separate work directory and writes a provisional profile without starting an iOS/macOS build. It does not claim that a survey or pack is a successful playable build.
 
 ## Current command-line entry points
 
