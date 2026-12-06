@@ -45,6 +45,57 @@ def inventory(romfs):
                 pass
     return {"romfs_files": count, "romfs_bytes": total}
 
+def inspect_profile(profile_dir, title_id=None):
+    """Classify a game profile without treating an identity-only catalog stub as build-ready."""
+    profile = profile_dir / "game.tsv"
+    if not profile.is_file():
+        return {"state": "missing", "path": str(profile), "keys": []}
+    content = profile.read_text(encoding="utf-8", errors="replace")
+    if "Provisional identity-only profile" in content:
+        return {"state": "identity_only", "path": str(profile), "keys": []}
+    keys = set()
+    for line in content.splitlines():
+        if not line or line.lstrip().startswith("#") or "\t" not in line:
+            continue
+        keys.add(line.split("\t", 1)[0].strip())
+    required = {"title_id", "program_id", "build", "modules"}
+    missing = sorted(required - keys)
+    if missing:
+        return {"state": "incomplete", "path": str(profile), "keys": sorted(keys), "missing_keys": missing}
+    return {"state": "ready", "path": str(profile), "keys": sorted(keys)}
+
+
+def install_generated_profile(candidate, profile_dir, existing_state, work_dir):
+    """Install a validated generated profile; replace only the known identity-only stub."""
+    candidate_info = inspect_profile(candidate, profile_dir.name)
+    if candidate_info["state"] != "ready":
+        raise RuntimeError(
+            f"generated profile is not build-ready ({candidate_info['state']}): {candidate_info.get('missing_keys', [])}"
+        )
+    profile_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = profile_dir.with_name(profile_dir.name + ".autoport-new")
+    backup = profile_dir.with_name(profile_dir.name + ".identity-only-backup")
+    if staging.exists() or staging.is_symlink():
+        raise RuntimeError(f"refusing to replace existing staging path: {staging}")
+    shutil.copytree(candidate, staging)
+    if profile_dir.exists():
+        if existing_state != "identity_only":
+            shutil.rmtree(staging)
+            raise RuntimeError(f"refusing to overwrite non-placeholder profile: {profile_dir}")
+        if backup.exists():
+            shutil.rmtree(staging)
+            raise RuntimeError(f"identity-only backup already exists; refusing to overwrite: {backup}")
+        profile_dir.rename(backup)
+    try:
+        staging.rename(profile_dir)
+    except Exception:
+        if backup.exists() and not profile_dir.exists():
+            backup.rename(profile_dir)
+        if staging.exists():
+            shutil.rmtree(staging)
+        raise
+    return str(backup) if backup.exists() else None
+
 
 def inspect_game(game, requested_id, compat_database=None):
     layout, exefs, romfs = dump_layout(game)
@@ -57,13 +108,16 @@ def inspect_game(game, requested_id, compat_database=None):
                 item.name in {"main", "rtld", "sdk"} or item.name.startswith("subsdk")
             )
         )
-    profile = ROOT / "dm" / "games" / (title_id or "") / "game.tsv"
+    profile_dir = ROOT / "dm" / "games" / (title_id or "")
+    profile_info = inspect_profile(profile_dir, title_id)
     result = {
         "game_path": str(game),
         "title_id": title_id,
         "layout": layout,
         "modules": modules,
-        "profile_found": bool(title_id and profile.is_file()),
+        "profile_found": profile_info["state"] != "missing",
+        "profile_complete": profile_info["state"] == "ready",
+        "profile_state": profile_info["state"],
         "survey_available": layout != "unknown" and bool(title_id) and "main" in modules,
     }
     if romfs:
@@ -177,36 +231,46 @@ def main():
     save_state(work_dir, state)
 
     profile_dir = ROOT / "dm" / "games" / title_id
-    profile_exists = (profile_dir / "game.tsv").is_file()
-    need_profile = args.survey or (args.android_pack and not profile_exists)
-    if need_profile and not profile_exists:
+    profile_info = inspect_profile(profile_dir, title_id)
+    profile_state = profile_info["state"]
+    need_profile = args.survey or (args.android_pack and profile_state != "ready")
+    candidate = survey_input / f"{title_id}_build" / "profile" / title_id
+    if need_profile:
+        profile_out = survey_input / f"{title_id}_build" / "profile"
         command = [
             sys.executable, str(ROOT / "scripts" / "build_ipa_from_nsp.py"),
-            str(survey_input), "--title-id", title_id, "--profile-only", "--progress", "lines",
+            str(survey_input), "--title-id", title_id, "--profile-only", "--provisional",
+            "--profile-out", str(profile_out), "--progress", "lines",
         ]
         code = run_stage("profile_survey", command, ROOT, work_dir, state)
         if code:
             state["status"] = "failed"
             save_state(work_dir, state)
             return code
+        state["survey_profile_candidate"] = str(candidate)
+        candidate_info = inspect_profile(candidate, title_id)
+        if candidate_info["state"] != "ready":
+            print(
+                f"ERROR: survey output is incomplete at {candidate}: "
+                f"{candidate_info.get('missing_keys', candidate_info['state'])}",
+                file=sys.stderr,
+            )
+            state["status"] = "needs_profile_review"
+            save_state(work_dir, state)
+            return 3
 
     if args.android_pack:
-        if not profile_exists:
-            candidate = survey_input / f"{title_id}_build" / "profile" / title_id
-            if not (candidate / "game.tsv").is_file():
-                print(f"ERROR: survey did not produce a candidate profile at {candidate}", file=sys.stderr)
-                state["status"] = "needs_profile_review"
-                save_state(work_dir, state)
-                return 3
-            profile_dir.parent.mkdir(parents=True, exist_ok=True)
+        if profile_state != "ready":
             try:
-                shutil.copytree(candidate, profile_dir)
-            except FileExistsError:
-                print(f"ERROR: profile appeared during preparation; refusing to overwrite {profile_dir}", file=sys.stderr)
+                backup = install_generated_profile(candidate, profile_dir, profile_state, work_dir)
+            except (OSError, RuntimeError) as error:
+                print(f"ERROR: cannot safely install generated profile: {error}", file=sys.stderr)
                 state["status"] = "profile_conflict"
                 save_state(work_dir, state)
                 return 3
             state["generated_profile"] = str(profile_dir)
+            if backup:
+                state["identity_only_backup"] = backup
             save_state(work_dir, state)
         else:
             state["reused_profile"] = str(profile_dir)
