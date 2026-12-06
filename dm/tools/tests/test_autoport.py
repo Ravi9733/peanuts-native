@@ -515,5 +515,31 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             autoport_ai.validate_response(response, "vulkan_device_lost")
 
 
+
+class AutoPortAndroidUiContractTests(unittest.TestCase):
+    """Keep the launcher entry point and its privacy/safety boundaries wired."""
+
+    def test_help_page_opens_autoport_assistant(self):
+        root = Path(__file__).resolve().parents[3]
+        main = (root / "android/app/src/main/java/dev/nxnative/android/MainActivity.java").read_text(encoding="utf-8")
+        manifest = (root / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertIn('"AutoPort assistant"', main)
+        self.assertIn('new Intent(this, AutoPortActivity.class)', main)
+        self.assertIn('android:name=".AutoPortActivity"', manifest)
+        self.assertIn('android:process=":autoport"', manifest)
+
+    def test_ui_keeps_log_local_until_explicit_ai_consent(self):
+        root = Path(__file__).resolve().parents[3]
+        source = (root / "android/app/src/main/java/dev/nxnative/android/AutoPortActivity.java").read_text(encoding="utf-8")
+        self.assertIn('24L * 1024 * 1024', source)
+        self.assertIn('"scripts/autoport_diagnose.py"', source)
+        self.assertIn('"--consent-send"', source)
+        self.assertIn('setenv("OPENAI_API_KEY", "")', source)
+        self.assertIn('setenv("AUTOPORT_AI_MODEL", "")', source)
+        self.assertIn('No patch was applied and no game was rebuilt.', source)
+        self.assertNotIn('"repair-once"', source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
