@@ -442,6 +442,20 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "OPENAI_API_KEY"):
                 autoport_ai.call_openai_responses(artifact, api_key="")
 
+
+    def test_provider_requires_explicit_model_configuration(self):
+        artifact = {"schema": 1, "provider_call_performed": False}
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-secret"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "AUTOPORT_AI_MODEL"):
+                autoport_ai.call_openai_responses(artifact)
+
+    def test_provider_output_text_joins_multiple_blocks_with_newlines(self):
+        payload = {"output": [{"type": "message", "content": [
+            {"type": "output_text", "text": '{"schema":1,'},
+            {"type": "output_text", "text": '"patch":""}'}
+        ]}]}
+        self.assertEqual(autoport_ai.extract_responses_text(payload), '{"schema":1,\\n"patch":""}')
+
     def test_provider_request_uses_responses_endpoint_and_no_storage(self):
         class FakeResponse:
             def __enter__(self):
