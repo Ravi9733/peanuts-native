@@ -1,5 +1,6 @@
 """Tests for the AutoPort input inspector (no game dump or external tools needed)."""
 import importlib.util
+import json
 import tempfile
 import unittest
 import subprocess
