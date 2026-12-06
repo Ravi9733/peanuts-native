@@ -1,3 +1,4 @@
+# Rebuild after validating the game-profile registry.
 name: Peanuts Native Android APK
 
 on:
