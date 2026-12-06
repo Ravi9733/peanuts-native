@@ -128,3 +128,14 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - The source checkout must be clean. The command creates a new `autoport-repair/ai-*` branch and sibling worktree; it never edits the current checkout or pushes/merges changes.
 - A passing patch is left uncommitted in that worktree for review. A rejected patch or failed tests cause the disposable worktree and branch to be removed; the runner also resets failed edits before cleanup.
 - This completes the local prepare → validate → isolated apply/test stages. It still requires an external AI planner to supply the response JSON; no provider is called automatically.
+
+
+## Explicit OpenAI Responses API integration
+
+- Set `OPENAI_API_KEY` in the local shell/secret manager (never commit it). Optional model override: `AUTOPORT_AI_MODEL`; default is `gpt-6.2-astra`.
+- Prepare the sanitized request locally: `python3 scripts/autoport_ai.py prepare /path/to/build.log --stage android_pack --output repair-request.json`.
+- External transmission is opt-in and requires the explicit flag: `python3 scripts/autoport_ai.py plan repair-request.json --consent-send --output repair-response.json`.
+- The provider adapter uses the OpenAI Responses API, requests JSON output, sets `store=false`, enforces response-size/time limits, and validates the returned classification and patch before saving it.
+- The request includes redacted logs and bounded Python source excerpts. Review the request artifact before consenting to send it. No API key is stored in the repository or written to the artifact.
+- Apply only after reviewing the generated response: `python3 scripts/autoport_ai.py apply-response repair-response.json --classification <classification>`.
+- Provider calls are not made by CI tests. No real API call or Android game rebuild has been performed by GitHub Actions.
