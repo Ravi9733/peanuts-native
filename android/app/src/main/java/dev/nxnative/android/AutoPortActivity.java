@@ -15,6 +15,8 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,7 +42,7 @@ public final class AutoPortActivity extends Activity {
         frame.setBackgroundColor(Ui.col(this, R.color.bn_bg));
         setContentView(frame);
         LinearLayout page = Ui.page(this, frame, 640);
-        page.addView(Ui.header(this, Ui.back(this, v -> finish()), "AutoPort assistant", "Build-log diagnosis"));
+        page.addView(Ui.header(this, Ui.back(this, v -> finish()), "AutoPort assistant", "Build-log diagnosis", null));
         LinearLayout card = Ui.add(page, Ui.card(this), 16);
         Ui.add(card, Ui.heading(this, "Choose a build log"), 2);
         Ui.add(card, Ui.body(this, "The log is analyzed on this phone first. Local diagnosis does not send data anywhere."), 8);
@@ -106,6 +108,22 @@ public final class AutoPortActivity extends Activity {
         }
     }
 
+    private static String readText(File file) throws java.io.IOException {
+        try (InputStream in = new FileInputStream(file);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void writeText(File file, String value) throws java.io.IOException {
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
     private File workDir() {
         File d = new File(getFilesDir(), "autoport");
         if (!d.isDirectory() && !d.mkdirs()) throw new IllegalStateException("Cannot create AutoPort work folder");
@@ -128,7 +146,7 @@ public final class AutoPortActivity extends Activity {
                 rc = PackNative.packRun(tool, args, output.getPath());
             } catch (Throwable e) {
                 rc = 1;
-                try { Files.writeString(output.toPath(), e.toString(), StandardCharsets.UTF_8); } catch (Exception ignored) {}
+                try { writeText(output, e.toString()); } catch (Exception ignored) {}
             }
             final int code = rc;
             ui.post(() -> {
@@ -150,7 +168,7 @@ public final class AutoPortActivity extends Activity {
                 new String[]{selectedLog.getPath(), "--stage", stageName, "--json"},
                 output, () -> {
                     try {
-                        JSONObject j = new JSONObject(Files.readString(output.toPath()));
+                        JSONObject j = new JSONObject(readText(output));
                         StringBuilder b = new StringBuilder("Classification: ")
                                 .append(j.optString("classification", "unclassified"));
                         org.json.JSONArray matches = j.optJSONArray("matches");
@@ -190,9 +208,9 @@ public final class AutoPortActivity extends Activity {
                         new String[]{"prepare", log.getPath(), "--stage", where, "--output", request.getPath()},
                         output.getPath());
                 if (rc == 0) {
-                    preview = Files.readString(request.toPath(), StandardCharsets.UTF_8);
+                    preview = readText(request);
                     if (preview.length() > 24000) preview = preview.substring(0, 24000) + "\n… preview truncated; the full bounded request remains in app-private storage.";
-                } else if (output.isFile()) error = Files.readString(output.toPath(), StandardCharsets.UTF_8);
+                } else if (output.isFile()) error = readText(output);
             } catch (Throwable e) {
                 error = e.toString();
                 rc = 1;
@@ -289,11 +307,11 @@ public final class AutoPortActivity extends Activity {
                                 "--model", modelId, "--consent-send"},
                         output.getPath());
                 if (response.isFile()) {
-                    JSONObject j = new JSONObject(Files.readString(response.toPath()));
+                    JSONObject j = new JSONObject(readText(response));
                     message = "AI summary: " + j.optString("summary", "No summary")
                             + "\n\nPatch proposed: " + !j.optString("patch", "").trim().isEmpty()
                             + "\n\nSafety: proposal only. No patch was applied and no game was rebuilt.";
-                } else if (output.isFile()) message = Files.readString(output.toPath(), StandardCharsets.UTF_8);
+                } else if (output.isFile()) message = readText(output);
             } catch (Throwable e) {
                 message = e.toString();
                 rc = 1;
