@@ -106,8 +106,8 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 
 ## Shader-library pack validation
 
-- Static validation now checks the pack's shader library path when a `shaders` row exists, requires the library header and adjacent `inputs.tsv`, and compares the embedded game/input stamps with the stamp file.
-- A library stamped for another title or with inconsistent inputs is rejected. Packs created with `--no-shaders` remain valid without a shader row.
+- Static validation checks the pack's shader library path when a `shaders` row exists, requires a non-empty `dmsh_vk.lib` and adjacent `inputs.tsv`, and validates the sidecar's game ID and 12-character shader-input digest. The packer writes this sidecar after a complete library build.
+- A library stamped for another title, with a malformed input digest, or with a missing sidecar is rejected. Packs created with `--no-shaders` remain valid without a shader row.
 - This validates pack integrity and identity only; it does not run SPIR-V validation again or prove that the device GPU can load/render the library.
 
 
