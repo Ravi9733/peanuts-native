@@ -37,7 +37,7 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 - [x] Add a read-only game input inspector and survey launcher.
 - [x] Add machine-readable stage reports and resumable job state.
 - [x] Add exact executable-module fingerprint database and conservative matching (profile candidate suggestions remain review-only).
-- [ ] Integrate Android packer with verified profile hand-off.
+- [x] Integrate fingerprint matching into inspection output; verified profile candidate hand-off remains review-only/pending.
 - [x] Add pack artifact validation; shader source-to-library orchestration remains pending verified interfaces.
 - [x] Add guarded unified-diff validation and isolated patch/test runner (AI patch generation provider remains to be connected).
 - [x] Add opt-in adb launch/logcat smoke-test harness; sustained gameplay and FPS regression measurement remain pending.
@@ -84,3 +84,12 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - Explicit device launch/logcat check: `python3 scripts/autoport_validate.py "/path/to/android-pack" --smoke-test --package dev.nxnative.android.peanuts`
 - The optional smoke test requires adb and an already-installed app/device. It checks a launch request and crash signatures in logcat; it is not a gameplay, graphics correctness, frame-time or long-session stability test.
 - Shader library generation remains delegated to the existing packer because its internal interfaces and game-specific shader inputs must be verified before adding another orchestration layer.
+
+
+## Current implementation status (2026-12-06)
+
+- `autoport.py` now includes local executable-module fingerprints and a compatibility match result in its JSON/text inspection report. Override the database with `--compat-database`.
+- `autoport_compat.py` deliberately starts with an empty database. Exact title ID + all known module hashes are required for a high-confidence match; no match means no reuse. This is not a populated compatibility catalogue.
+- `autoport_validate.py` checks pack manifest structure and required rewritten module artifacts. Its opt-in adb smoke test clears logcat, requests launch, waits 1–120 seconds, checks process liveness and crash signatures. It does not prove rendering or gameplay.
+- Shader compilation and shader-map generation still use the existing Android packer. A separate shader orchestrator is intentionally deferred until the real shader tool interfaces and artifact contracts are verified.
+- There is no connected AI model/provider that generates patches yet. The repair runner only validates and tests a supplied diff. Do not describe this milestone as autonomous AI repair.
