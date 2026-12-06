@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Inspect a Switch dump and optionally run Peanuts Native's survey-only pipeline.
+"""Inspect, survey and optionally prepare an Android pack for a Switch game dump.
 
-This is a safe first step for AutoPort: it never edits game files or repository
-profiles, and it does not claim that a survey means a game is playable.
+AutoPort never edits source game files. Generated profiles are copied into the
+repository only when no profile exists; existing hand-maintained profiles are
+never overwritten automatically.
 """
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,8 +32,7 @@ def dump_layout(path):
 
 
 def inventory(romfs):
-    count = 0
-    total = 0
+    count = total = 0
     for item in romfs.rglob("*"):
         if item.is_file():
             count += 1
@@ -43,14 +45,13 @@ def inventory(romfs):
 
 def inspect_game(game, requested_id):
     layout, exefs, romfs = dump_layout(game)
-    title_id = requested_id or title_id_from_path(game)
+    title_id = (requested_id or title_id_from_path(game) or "").upper() or None
     modules = []
     if exefs:
         modules = sorted(
             item.name for item in exefs.iterdir()
             if item.is_file() and (
-                item.name in {"main", "rtld", "sdk"} or
-                item.name.startswith("subsdk")
+                item.name in {"main", "rtld", "sdk"} or item.name.startswith("subsdk")
             )
         )
     profile = ROOT / "dm" / "games" / (title_id or "") / "game.tsv"
@@ -60,7 +61,7 @@ def inspect_game(game, requested_id):
         "layout": layout,
         "modules": modules,
         "profile_found": bool(title_id and profile.is_file()),
-        "survey_available": layout != "unknown" and bool(title_id),
+        "survey_available": layout != "unknown" and bool(title_id) and "main" in modules,
     }
     if romfs:
         result.update(inventory(romfs))
@@ -83,24 +84,55 @@ def prepare_survey_input(game, layout, exefs, romfs, work_dir):
     return staged
 
 
+def save_state(work_dir, state):
+    work_dir.mkdir(parents=True, exist_ok=True)
+    tmp = work_dir / "autoport-state.json.tmp"
+    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(work_dir / "autoport-state.json")
+
+
+def run_stage(name, command, root, work_dir, state):
+    log = work_dir / f"{name}.log"
+    state["stage"] = name
+    state["status"] = "running"
+    state["updated_unix"] = int(time.time())
+    save_state(work_dir, state)
+    print(f"[AutoPort] {name}: started", flush=True)
+    with log.open("w", encoding="utf-8") as stream:
+        result = subprocess.run(command, cwd=root, stdout=stream, stderr=subprocess.STDOUT, check=False)
+    state["updated_unix"] = int(time.time())
+    state.setdefault("stages", {})[name] = {"exit_code": result.returncode, "log": str(log)}
+    state["status"] = "failed" if result.returncode else "running"
+    save_state(work_dir, state)
+    print(f"[AutoPort] {name}: exit={result.returncode}; log={log}", flush=True)
+    return result.returncode
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Inspect a game dump and optionally run its survey.")
+    parser = argparse.ArgumentParser(description="AutoPort game inspection and Android preparation.")
     parser.add_argument("game", type=Path, help="extracted game folder")
-    parser.add_argument("--title-id", help="16-digit title ID; inferred from the folder name when possible")
-    parser.add_argument("--work-dir", type=Path, help="AutoPort work directory (default: sibling <title-id>_autoport)")
-    parser.add_argument("--survey", action="store_true", help="run the existing survey-only pipeline")
-    parser.add_argument("--json", action="store_true", help="print the inspection report as JSON")
+    parser.add_argument("--title-id", help="16-digit title ID; inferred from folder name when possible")
+    parser.add_argument("--work-dir", type=Path, help="work directory (default: sibling <title-id>_autoport)")
+    parser.add_argument("--survey", action="store_true", help="run survey and generate a provisional profile")
+    parser.add_argument("--android-pack", action="store_true", help="generate/reuse a profile, then run the Android packer")
+    parser.add_argument("--no-shaders", action="store_true", help="skip shader-library compilation in the Android packer")
+    parser.add_argument("--code-only", action="store_true", help="rewrite code modules only; do not finalize the Android pack")
+    parser.add_argument("-j", "--jobs", type=int, default=1, help="parallel module jobs for the Android packer (default: 1)")
+    parser.add_argument("--json", action="store_true", help="print inspection report as JSON")
     args = parser.parse_args()
 
-    game = args.game.expanduser().resolve()
-    if not game.is_dir():
-        parser.error(f"game folder does not exist or is not a directory: {game}")
+    game_path = args.game.expanduser().resolve()
+    if not game_path.is_dir():
+        parser.error(f"game folder does not exist or is not a directory: {game_path}")
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
 
-    report, exefs, romfs = inspect_game(game, args.title_id)
+    report, exefs, romfs = inspect_game(game_path, args.title_id)
     title_id = report["title_id"]
-    work_dir = (args.work_dir or game.parent / f"{title_id or 'unknown'}_autoport").expanduser().resolve()
+    if title_id and not re.fullmatch(r"[0-9A-F]{16}", title_id):
+        parser.error("--title-id must be exactly 16 hexadecimal characters")
+    work_dir = (args.work_dir or game_path.parent / f"{title_id or 'unknown'}_autoport").expanduser().resolve()
     report["work_dir"] = str(work_dir)
-
     if args.json:
         print(json.dumps(report, indent=2))
     else:
@@ -108,32 +140,71 @@ def main():
         for key, value in report.items():
             print(f"{key}: {value}")
 
-    if report["layout"] == "unknown":
-        print("ERROR: expected base/exefs + base/romfs, or direct exefs + romfs.", file=sys.stderr)
+    if not report["survey_available"]:
+        print("ERROR: need a valid title ID, ExeFS main, and RomFS.", file=sys.stderr)
         return 2
-    if not title_id:
-        print("ERROR: provide --title-id or include a 16-digit ID in the folder name.", file=sys.stderr)
-        return 2
-    if not args.survey:
-        print("Inspection complete. Add --survey to run the survey-only stage.")
-        return 0
 
     work_dir.mkdir(parents=True, exist_ok=True)
-    survey_input = prepare_survey_input(game, report["layout"], exefs, romfs, work_dir)
-    command = [
-        sys.executable,
-        str(ROOT / "scripts" / "build_ipa_from_nsp.py"),
-        str(survey_input),
-        "--title-id", title_id,
-        "--survey-only",
-        "--progress", "lines",
-    ]
-    print("Running survey-only stage:", " ".join(command), flush=True)
-    completed = subprocess.run(command, cwd=ROOT, check=False)
-    survey_file = survey_input / f"{title_id}_survey" / "survey.md"
-    print(f"survey_exit_code: {completed.returncode}")
-    print(f"survey_report: {survey_file}")
-    return completed.returncode
+    survey_input = prepare_survey_input(game_path, report["layout"], exefs, romfs, work_dir)
+    state = {
+        "schema": 1, "title_id": title_id, "game_path": str(game_path),
+        "survey_input": str(survey_input), "work_dir": str(work_dir),
+        "status": "running", "stages": {},
+    }
+    save_state(work_dir, state)
+
+    profile_dir = ROOT / "dm" / "games" / title_id
+    profile_exists = (profile_dir / "game.tsv").is_file()
+    need_profile = args.survey or (args.android_pack and not profile_exists)
+    if need_profile and not profile_exists:
+        command = [
+            sys.executable, str(ROOT / "scripts" / "build_ipa_from_nsp.py"),
+            str(survey_input), "--title-id", title_id, "--profile-only", "--progress", "lines",
+        ]
+        code = run_stage("profile_survey", command, ROOT, work_dir, state)
+        if code:
+            state["status"] = "failed"
+            save_state(work_dir, state)
+            return code
+
+    if args.android_pack:
+        if not profile_exists:
+            candidate = survey_input / f"{title_id}_build" / "profile" / title_id
+            if not (candidate / "game.tsv").is_file():
+                print(f"ERROR: survey did not produce a candidate profile at {candidate}", file=sys.stderr)
+                state["status"] = "needs_profile_review"
+                save_state(work_dir, state)
+                return 3
+            profile_dir.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copytree(candidate, profile_dir)
+            except FileExistsError:
+                print(f"ERROR: profile appeared during preparation; refusing to overwrite {profile_dir}", file=sys.stderr)
+                state["status"] = "profile_conflict"
+                save_state(work_dir, state)
+                return 3
+            state["generated_profile"] = str(profile_dir)
+            save_state(work_dir, state)
+        else:
+            state["reused_profile"] = str(profile_dir)
+
+        command = [
+            sys.executable, str(ROOT / "scripts" / "pack_android.py"),
+            str(survey_input), "-j", str(args.jobs),
+        ]
+        if args.no_shaders:
+            command.append("--no-shaders")
+        if args.code_only:
+            command.append("--code-only")
+        code = run_stage("android_pack", command, ROOT, work_dir, state)
+        state["status"] = "failed" if code else ("code_prepared" if args.code_only else "pack_complete")
+        save_state(work_dir, state)
+        return code
+
+    state["status"] = "profile_ready" if need_profile else "inspection_complete"
+    save_state(work_dir, state)
+    print(f"[AutoPort] {state['status']}; state={work_dir / 'autoport-state.json'}")
+    return 0
 
 
 if __name__ == "__main__":
