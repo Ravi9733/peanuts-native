@@ -119,3 +119,12 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - The response validator accepts only the expected diagnosis and a unified diff that passes `autoport_repair.py` path/type/size guards. It rejects game profiles, binaries, keys, firmware, shaders, cache data, shell commands as patch content, and out-of-scope files.
 - A validated patch is not yet applied. Applying still requires a clean disposable `autoport-repair/*` worktree and the existing compile/unit-test rollback gate.
 - Provider integration and autonomous retry remain unimplemented. No API credentials are embedded, requested, or transmitted by this tool.
+
+
+### Isolated repair application
+
+- After validating a planner response, the tool can create a disposable branch/worktree and run the existing guarded patch/test runner:
+  `python3 scripts/autoport_ai.py apply-response repair-response.json --classification vulkan_device_lost`.
+- The source checkout must be clean. The command creates a new `autoport-repair/ai-*` branch and sibling worktree; it never edits the current checkout or pushes/merges changes.
+- A passing patch is left uncommitted in that worktree for review. A rejected patch or failed tests cause the disposable worktree and branch to be removed; the runner also resets failed edits before cleanup.
+- This completes the local prepare → validate → isolated apply/test stages. It still requires an external AI planner to supply the response JSON; no provider is called automatically.
