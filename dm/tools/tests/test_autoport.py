@@ -450,6 +450,25 @@ class AutoPortAIPlannerTests(unittest.TestCase):
                 autoport_ai.call_openai_responses(artifact, api_key="")
 
 
+
+    def test_explicit_rebuild_runs_only_in_repair_worktree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            worktree = root / "repair"
+            scripts = worktree / "scripts"
+            scripts.mkdir(parents=True)
+            (scripts / "autoport.py").write_text(
+                "import sys\\nprint('AUTO_PORT_REBUILD', *sys.argv[1:])\\n",
+                encoding="utf-8",
+            )
+            game = root / "game"
+            game.mkdir()
+            result = autoport_ai.rebuild_in_worktree(worktree, game, jobs=2, no_shaders=True)
+            self.assertEqual(result["exit_code"], 0)
+            self.assertTrue(result["static_validation_requested"])
+            self.assertIn("--no-shaders", result["command"])
+            self.assertIn("AUTO_PORT_REBUILD", Path(result["log"]).read_text())
+
     def test_provider_requires_explicit_model_configuration(self):
         artifact = {"schema": 1, "provider_call_performed": False}
         with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-secret"}, clear=True):
