@@ -102,3 +102,10 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - The profile reference must resolve to `dm/games/<same-title-id>/game.tsv`, and its SHA-256 must match the database record. A modified or missing profile is rejected.
 - Static-only records may be shown for review but are not marked reusable. Only records with `device_smoke` or `gameplay` validation are marked as eligible for reuse.
 - Suggestions are read-only. The tool never overwrites or copies a profile automatically. The compatibility catalogue remains empty until reviewed records are deliberately added.
+
+
+## Shader-library pack validation
+
+- Static validation now checks the pack's shader library path when a `shaders` row exists, requires the library header and adjacent `inputs.tsv`, and compares the embedded game/input stamps with the stamp file.
+- A library stamped for another title or with inconsistent inputs is rejected. Packs created with `--no-shaders` remain valid without a shader row.
+- This validates pack integrity and identity only; it does not run SPIR-V validation again or prove that the device GPU can load/render the library.
