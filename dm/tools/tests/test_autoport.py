@@ -28,6 +28,10 @@ PROFILE_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_pro
 PROFILE_SPEC = importlib.util.spec_from_file_location("autoport_profiles", PROFILE_SCRIPT)
 autoport_profiles = importlib.util.module_from_spec(PROFILE_SPEC)
 PROFILE_SPEC.loader.exec_module(autoport_profiles)
+AI_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_ai.py"
+AI_SPEC = importlib.util.spec_from_file_location("autoport_ai", AI_SCRIPT)
+autoport_ai = importlib.util.module_from_spec(AI_SPEC)
+AI_SPEC.loader.exec_module(autoport_ai)
 
 
 class AutoPortInputTests(unittest.TestCase):
@@ -340,6 +344,65 @@ class AutoPortProfileSuggestionTests(unittest.TestCase):
             result = autoport_profiles.suggest(exefs, current_id, db, root)
             self.assertEqual(result["suggestions"], [])
             self.assertEqual(result["fingerprint_match"], "same_main_hash_other_title")
+
+
+class AutoPortAIPlannerTests(unittest.TestCase):
+    def test_secret_values_are_redacted_before_prompt_creation(self):
+        safe = autoport_ai.sanitize("Authorization: Bearer abcdefghijklmnop\napi_key=ghp_abcdefghijklmnopqrstuvwxyz")
+        self.assertNotIn("abcdefghijklmnop", safe)
+        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz", safe)
+        self.assertIn("<REDACTED>", safe)
+
+    def test_prepare_request_includes_diagnosis_and_bounded_source_context(self):
+        report = autoport_ai.prepare_request(
+            "VK_ERROR_DEVICE_LOST while submitting command buffer",
+            stage="android_runtime",
+            root=Path(__file__).resolve().parents[3],
+        )
+        self.assertEqual(report["diagnosis"]["classification"], "vulkan_device_lost")
+        self.assertFalse(report["provider_call_performed"])
+        self.assertLessEqual(len(report["log_excerpt"]), autoport_ai.MAX_LOG_CHARS)
+        self.assertTrue(all(item["path"].endswith(".py") for item in report["source_context"]))
+
+    def test_response_accepts_guarded_python_diff(self):
+        patch = (
+            "diff --git a/scripts/autoport.py b/scripts/autoport.py\n"
+            "--- a/scripts/autoport.py\n"
+            "+++ b/scripts/autoport.py\n"
+            "@@ -1,1 +1,1 @@\n"
+            "-import argparse\n"
+            "+import argparse  # validated proposal\n"
+        )
+        response = {
+            "schema": 1, "classification": "vulkan_device_lost",
+            "summary": "Small source-only test patch.", "patch": patch,
+        }
+        result = autoport_ai.validate_response(response, "vulkan_device_lost")
+        self.assertTrue(result["accepted"])
+        self.assertTrue(result["patch_present"])
+        self.assertEqual(result["patch_validation"]["files"], ["scripts/autoport.py"])
+
+    def test_response_rejects_game_data_patch(self):
+        patch = (
+            "diff --git a/dm/games/0100DBF01000A000/game.tsv b/dm/games/0100DBF01000A000/game.tsv\n"
+            "--- a/dm/games/0100DBF01000A000/game.tsv\n"
+            "+++ b/dm/games/0100DBF01000A000/game.tsv\n"
+            "@@ -1 +1 @@\n-old\n+new\n"
+        )
+        response = {
+            "schema": 1, "classification": "vulkan_device_lost",
+            "summary": "unsafe", "patch": patch,
+        }
+        with self.assertRaises(autoport_repair.PatchRejected):
+            autoport_ai.validate_response(response, "vulkan_device_lost")
+
+    def test_response_rejects_wrong_diagnosis_classification(self):
+        response = {
+            "schema": 1, "classification": "process_oom",
+            "summary": "wrong category", "patch": "",
+        }
+        with self.assertRaises(ValueError):
+            autoport_ai.validate_response(response, "vulkan_device_lost")
 
 
 if __name__ == "__main__":
