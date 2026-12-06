@@ -69,7 +69,6 @@ def smoke_test(package, device, seconds, output):
         base += ["-s", device]
     subprocess.run(base + ["get-state"], check=True, capture_output=True, text=True)
     subprocess.run(base + ["shell", "monkey", "-p", package, "1"], check=True, capture_output=True, text=True)
-    log = subprocess.run(base + ["logcat", "-d", "-t", "3000"], check=True, capture_output=True, text=True)
     time.sleep(max(1, min(seconds, 120)))
     log = subprocess.run(base + ["logcat", "-d", "-t", "3000"], check=True, capture_output=True, text=True)
     text = log.stdout
@@ -85,7 +84,7 @@ def main():
     parser.add_argument("--package", help="Android package name; required for device launch")
     parser.add_argument("--device", help="adb serial; omit to use the sole connected device")
     parser.add_argument("--smoke-test", action="store_true")
-    parser.add_argument("--seconds", type=int, default=10, help="reserved launch observation duration (default 10)")
+    parser.add_argument("--seconds", type=int, default=10, help="seconds to observe after launch (1-120; default 10)")
     parser.add_argument("--log", type=Path, default=Path("autoport-smoke-logcat.txt"))
     args = parser.parse_args()
     try:
