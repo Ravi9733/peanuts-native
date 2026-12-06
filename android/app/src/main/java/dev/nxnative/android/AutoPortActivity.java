@@ -191,7 +191,7 @@ public final class AutoPortActivity extends Activity {
                         output.getPath());
                 if (rc == 0) {
                     preview = Files.readString(request.toPath(), StandardCharsets.UTF_8);
-                    if (preview.length() > 24000) preview = preview.substring(0, 24000) + "\\n… preview truncated; the full bounded request remains in app-private storage.";
+                    if (preview.length() > 24000) preview = preview.substring(0, 24000) + "\n… preview truncated; the full bounded request remains in app-private storage.";
                 } else if (output.isFile()) error = Files.readString(output.toPath(), StandardCharsets.UTF_8);
             } catch (Throwable e) {
                 error = e.toString();
@@ -202,8 +202,9 @@ public final class AutoPortActivity extends Activity {
             final String detail = error;
             ui.post(() -> {
                 diagnose.setEnabled(true);
-                plan.setEnabled(selectedLog != null);
+                plan.setEnabled(false);
                 if (exit != 0 || !request.isFile()) {
+                    plan.setEnabled(selectedLog != null);
                     status.setText("Local request preparation failed · exit " + exit);
                     result.setText(detail.isEmpty() ? "No request was produced." : detail);
                     return;
@@ -224,13 +225,17 @@ public final class AutoPortActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Review sanitized AI request")
                 .setMessage("Review the exact redacted request below. Nothing has been sent to a provider.")
                 .setView(scroll)
-                .setNegativeButton("Cancel", (d, which) -> status.setText("AI request kept locally · not sent"))
+                .setNegativeButton("Cancel", (d, which) -> {
+                    plan.setEnabled(selectedLog != null);
+                    status.setText("AI request kept locally · not sent");
+                })
                 .setPositiveButton("Continue", (d, which) -> showAiConsent(request))
                 .show();
     }
 
     private void showAiConsent(File request) {
         if (!request.isFile()) {
+            plan.setEnabled(selectedLog != null);
             Toast.makeText(this, "The prepared request is no longer available", Toast.LENGTH_LONG).show();
             return;
         }
@@ -249,11 +254,15 @@ public final class AutoPortActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Send reviewed request to OpenAI?")
                 .setMessage("By tapping Send to OpenAI, you agree to transmit the reviewed sanitized request. The API key is used only for this request and is not saved.")
                 .setView(fields)
-                .setNegativeButton("Cancel", (d, which) -> status.setText("AI request kept locally · not sent"))
+                .setNegativeButton("Cancel", (d, which) -> {
+                    plan.setEnabled(selectedLog != null);
+                    status.setText("AI request kept locally · not sent");
+                })
                 .setPositiveButton("Send to OpenAI", (d, which) -> {
                     String apiKey = key.getText().toString().trim();
                     String modelId = model.getText().toString().trim();
                     if (apiKey.isEmpty() || modelId.isEmpty()) {
+                        plan.setEnabled(selectedLog != null);
                         Toast.makeText(this, "Enter both the API key and model ID", Toast.LENGTH_LONG).show();
                         return;
                     }
@@ -282,8 +291,8 @@ public final class AutoPortActivity extends Activity {
                 if (response.isFile()) {
                     JSONObject j = new JSONObject(Files.readString(response.toPath()));
                     message = "AI summary: " + j.optString("summary", "No summary")
-                            + "\\n\\nPatch proposed: " + !j.optString("patch", "").trim().isEmpty()
-                            + "\\n\\nSafety: proposal only. No patch was applied and no game was rebuilt.";
+                            + "\n\nPatch proposed: " + !j.optString("patch", "").trim().isEmpty()
+                            + "\n\nSafety: proposal only. No patch was applied and no game was rebuilt.";
                 } else if (output.isFile()) message = Files.readString(output.toPath(), StandardCharsets.UTF_8);
             } catch (Throwable e) {
                 message = e.toString();
@@ -302,5 +311,4 @@ public final class AutoPortActivity extends Activity {
             });
         }, "autoport-ai-plan").start();
     }
-}
 }
