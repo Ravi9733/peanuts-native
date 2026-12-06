@@ -67,6 +67,16 @@ def validate_record(record):
             raise ValueError(f"invalid module hash in record {tid}: {name}")
     if record.get("validation") not in ("static", "device_smoke", "gameplay"):
         raise ValueError(f"record {tid} has invalid validation level")
+    profile_path = record.get("profile_path")
+    profile_hash = record.get("profile_sha256")
+    if (profile_path is None) != (profile_hash is None):
+        raise ValueError(f"record {tid} must provide both profile_path and profile_sha256")
+    if profile_path is not None:
+        expected = f"dm/games/{tid.upper()}/game.tsv"
+        if profile_path != expected:
+            raise ValueError(f"record {tid} profile_path must be {expected}")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(profile_hash)):
+            raise ValueError(f"record {tid} has invalid profile_sha256")
     return record
 
 
