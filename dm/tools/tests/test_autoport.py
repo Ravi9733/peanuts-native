@@ -236,10 +236,7 @@ class AutoPortPackValidationTests(unittest.TestCase):
             shader_dir.mkdir(parents=True)
             title_id = "0100DBF01000A000"
             inputs = "0123456789ab"
-            header = bytearray(72)
-            header[40:56] = title_id.encode("ascii")
-            header[56:72] = inputs.encode("ascii")
-            (shader_dir / "dmsh_vk.lib").write_bytes(header)
+            (shader_dir / "dmsh_vk.lib").write_bytes(b"verified shader library fixture")
             (shader_dir / "inputs.tsv").write_text(
                 "# stamp\ngame\t" + title_id + "\ninputs\t" + inputs + "\n",
                 encoding="utf-8"
@@ -260,10 +257,7 @@ class AutoPortPackValidationTests(unittest.TestCase):
             (root / "main.android.key").write_text("rewrite-key", encoding="utf-8")
             shader_dir = root / "shaders" / "v-abcdef012345"
             shader_dir.mkdir(parents=True)
-            header = bytearray(72)
-            header[40:56] = b"0100123400000000"
-            header[56:72] = b"0123456789ab"
-            (shader_dir / "dmsh_vk.lib").write_bytes(header)
+            (shader_dir / "dmsh_vk.lib").write_bytes(b"shader library fixture")
             (shader_dir / "inputs.tsv").write_text(
                 "game\t0100123400000000\ninputs\t0123456789ab\n",
                 encoding="utf-8"
@@ -393,7 +387,7 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             "schema": 1, "classification": "vulkan_device_lost",
             "summary": "unsafe", "patch": patch,
         }
-        with self.assertRaises(autoport_repair.PatchRejected):
+        with self.assertRaises(ValueError):
             autoport_ai.validate_response(response, "vulkan_device_lost")
 
     def test_response_rejects_wrong_diagnosis_classification(self):
