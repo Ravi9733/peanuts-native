@@ -12,6 +12,10 @@ SPEC.loader.exec_module(autoport)
 DIAG_SPEC = importlib.util.spec_from_file_location("autoport_diagnose", DIAG_SCRIPT)
 autoport_diagnose = importlib.util.module_from_spec(DIAG_SPEC)
 DIAG_SPEC.loader.exec_module(autoport_diagnose)
+REPAIR_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_repair.py"
+REPAIR_SPEC = importlib.util.spec_from_file_location("autoport_repair", REPAIR_SCRIPT)
+autoport_repair = importlib.util.module_from_spec(REPAIR_SPEC)
+REPAIR_SPEC.loader.exec_module(autoport_repair)
 
 
 class AutoPortInputTests(unittest.TestCase):
@@ -68,6 +72,49 @@ class AutoPortInputTests(unittest.TestCase):
         report = autoport_diagnose.diagnose("some unrelated message")
         self.assertEqual(report["classification"], "unclassified")
         self.assertEqual(report["matches"], [])
+
+
+class AutoPortRepairGuardTests(unittest.TestCase):
+    def test_allows_python_source_patch(self):
+        patch = """diff --git a/scripts/example.py b/scripts/example.py
+index 1111111..2222222 100644
+--- a/scripts/example.py
++++ b/scripts/example.py
+@@ -1 +1 @@
+-print('old')
++print('new')
+"""
+        result = autoport_repair.inspect_patch(patch)
+        self.assertEqual(result["files"], ["scripts/example.py"])
+        self.assertEqual(result["changed_lines"], 2)
+
+    def test_rejects_path_traversal(self):
+        with self.assertRaises(autoport_repair.PatchRejected):
+            autoport_repair.inspect_patch(
+                "diff --git a/scripts/../secret.py b/scripts/../secret.py\n"
+            )
+
+    def test_rejects_game_data_and_shader_paths(self):
+        for path in ("dm/games/0100000000000000/game.tsv", "dm/shaders/cache.py"):
+            with self.subTest(path=path):
+                patch = f"diff --git a/{path} b/{path}\n"
+                with self.assertRaises(autoport_repair.PatchRejected):
+                    autoport_repair.inspect_patch(patch)
+
+    def test_rejects_binary_and_file_deletion(self):
+        with self.assertRaises(autoport_repair.PatchRejected):
+            autoport_repair.inspect_patch("GIT binary patch\n")
+        with self.assertRaises(autoport_repair.PatchRejected):
+            autoport_repair.inspect_patch(
+                "diff --git a/scripts/x.py b/scripts/x.py\n"
+                "deleted file mode 100644\n"
+            )
+
+    def test_rejects_non_python_files(self):
+        with self.assertRaises(autoport_repair.PatchRejected):
+            autoport_repair.inspect_patch(
+                "diff --git a/scripts/config.json b/scripts/config.json\n"
+            )
 
 
 if __name__ == "__main__":
