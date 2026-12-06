@@ -193,8 +193,8 @@ public final class AutoPortActivity extends Activity {
         File request = new File(workDir(), "repair-request.json");
         File output = new File(workDir(), "ai-plan-output.log");
         File log = selectedLog;
-        String where = stage.getText().toString().trim();
-        if (where.isEmpty()) where = "unknown";
+        String stageText = stage.getText().toString().trim();
+        final String where = stageText.isEmpty() ? "unknown" : stageText;
         diagnose.setEnabled(false);
         plan.setEnabled(false);
         status.setText("Preparing sanitized request locally — nothing is sent yet…");
