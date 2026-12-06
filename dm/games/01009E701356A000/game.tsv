@@ -1,8 +1,0 @@
-# Provisional identity-only profile for Destroy All Humans! (Nintendo Switch).
-# Status: NOT BROUGHT UP / NOT BOOT-TESTED. This entry only makes the title discoverable.
-# Do not add build IDs, engine/SDK/module settings, memory values or shader tables until
-# they have been measured from a legally obtained dump. Run scripts/build_ipa_from_nsp.py
-# to generate the per-dump survey and derived provisional profile.
-title_id	01009E701356A000
-program_id	01009E701356A000
-name	Destroy All Humans!
