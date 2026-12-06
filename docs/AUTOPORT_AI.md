@@ -39,7 +39,7 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 - [ ] Add compatibility fingerprint database and profile candidate generator.
 - [ ] Integrate Android packer with verified profile hand-off.
 - [ ] Add shader pipeline orchestration and validation.
-- [ ] Add bounded AI diagnosis/patch/test loop.
+- [x] Add guarded unified-diff validation and isolated patch/test runner (AI patch generation provider remains to be connected).
 - [ ] Add device smoke tests and performance regression checks.
 - [ ] Add app UI integration.
 
@@ -58,4 +58,13 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 
 The `--profile-only` mode in `build_ipa_from_nsp.py` runs the existing survey/profile-guess logic and stops before any iOS/macOS platform build. AutoPort uses it so Android preparation does not depend on Xcode.
 
-The current diagnosis module is deterministic triage, not an autonomous code-writing AI. A future repair agent must consume its evidence, propose a bounded patch, run tests in an isolated worktree, and never report a playable build without device validation.
+The diagnosis module is deterministic triage, not an autonomous code-writing AI. `scripts/autoport_repair.py` validates unified diffs and can apply them only inside a clean `autoport-repair/*` worktree. It permits edits only to existing Python source under `scripts/` and `dm/`, rejects game data, shader/cache paths, binaries, renames, deletions and oversized patches, then runs Python compilation and the AutoPort unit suite. A failed test triggers a hard reset to the worktree HEAD. The tool does not generate patches or call an AI provider; that integration remains a separate milestone. It never reports a playable build without device validation.
+
+
+## Guarded repair runner
+
+- Validate a proposed patch without changing files: `python3 scripts/autoport_repair.py /path/to/repair.diff`
+- Apply and test it: `python3 scripts/autoport_repair.py /path/to/repair.diff --root /path/to/clean/repair-worktree --apply`
+- Apply mode requires a clean Git worktree on a branch named `autoport-repair/*`. It accepts existing Python files only under `scripts/` and `dm/`; no game dumps, title profiles, shader caches, keys, binaries, file deletions or renames are accepted.
+- A successful patch remains uncommitted for review. If compile or unit tests fail, the runner resets that isolated worktree to its original HEAD.
+- Patch generation by an external AI provider, compatibility-fingerprint reuse, and device-level launch validation are not implemented by this runner.
