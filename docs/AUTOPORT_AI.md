@@ -93,3 +93,12 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - `autoport_validate.py` checks pack manifest structure and required rewritten module artifacts. Its opt-in adb smoke test clears logcat, requests launch, waits 1–120 seconds, checks process liveness and crash signatures. It does not prove rendering or gameplay.
 - Shader compilation and shader-map generation still use the existing Android packer. A separate shader orchestrator is intentionally deferred until the real shader tool interfaces and artifact contracts are verified.
 - There is no connected AI model/provider that generates patches yet. The repair runner only validates and tests a supplied diff. Do not describe this milestone as autonomous AI repair.
+
+
+## Verified profile suggestions
+
+- Read-only candidate matching: `python3 scripts/autoport_profiles.py suggest --exefs "/path/to/exefs" --title-id 0100DBF01000A000`.
+- A candidate is considered only after an exact title ID + executable-module fingerprint match. Same-title different-build and cross-title matches never produce a profile suggestion.
+- The profile reference must resolve to `dm/games/<same-title-id>/game.tsv`, and its SHA-256 must match the database record. A modified or missing profile is rejected.
+- Static-only records may be shown for review but are not marked reusable. Only records with `device_smoke` or `gameplay` validation are marked as eligible for reuse.
+- Suggestions are read-only. The tool never overwrites or copies a profile automatically. The compatibility catalogue remains empty until reviewed records are deliberately added.
