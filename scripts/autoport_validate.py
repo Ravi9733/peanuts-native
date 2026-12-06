@@ -40,7 +40,8 @@ def validate_pack(pack):
     missing = []
     for module in modules:
         for suffix in (".patched.bin", ".android.key"):
-            if not (pack / f"{module}{suffix}").is_file():
+            artifact = pack / f"{module}{suffix}"
+            if not artifact.is_file() or artifact.stat().st_size == 0:
                 missing.append(f"{module}{suffix}")
     # RomFS paths in pack.tsv are relative to the original dump, not the pack.
     # Validate syntax only; the dump may be on another storage volume.
@@ -48,15 +49,36 @@ def validate_pack(pack):
         rel = PurePosixPath(value)
         if rel.is_absolute() or ".." in rel.parts:
             raise ValueError(f"unsafe romfs path in manifest: {value}")
-    for value in rows.get("shaders", []):
+    shader_rows = rows.get("shaders", [])
+    if len(shader_rows) > 1:
+        raise ValueError("pack.tsv contains more than one shaders row")
+    shader_report = None
+    for value in shader_rows:
         rel = PurePosixPath(value)
         if rel.is_absolute() or ".." in rel.parts:
             raise ValueError(f"unsafe shaders path in manifest: {value}")
-        if not (pack / Path(*rel.parts)).exists():
+        shader_lib = pack / Path(*rel.parts)
+        if not shader_lib.is_file() or shader_lib.stat().st_size < 72:
             missing.append(value)
+            continue
+        header = shader_lib.read_bytes()[:72]
+        embedded_game = header[40:56].rstrip(b"\\0").decode("ascii", errors="replace")
+        embedded_inputs = header[56:72].rstrip(b"\\0").decode("ascii", errors="replace")
+        stamp_path = shader_lib.parent / "inputs.tsv"
+        stamp = {}
+        if stamp_path.is_file():
+            for line in stamp_path.read_text(encoding="utf-8").splitlines():
+                key, sep, item = line.partition("\\t")
+                if sep and not line.startswith("#"):
+                    stamp[key] = item
+        if embedded_game != title_id or stamp.get("game") != title_id:
+            raise ValueError(f"shader library game stamp does not match pack title ID: {value}")
+        if not embedded_inputs or stamp.get("inputs") != embedded_inputs:
+            raise ValueError(f"shader library inputs stamp is missing or inconsistent: {value}")
+        shader_report = {"library": value, "game_stamp": embedded_game, "inputs_stamp": embedded_inputs}
     return {
         "title_id": title_id, "modules": modules, "missing_artifacts": missing,
-        "static_valid": not missing, "device_launch_tested": False,
+        "static_valid": not missing, "shader_library": shader_report, "device_launch_tested": False,
     }
 
 
