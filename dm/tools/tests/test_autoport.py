@@ -185,6 +185,20 @@ class AutoPortPackValidationTests(unittest.TestCase):
             self.assertIn("main.patched.bin", result["missing_artifacts"])
             self.assertFalse(result["device_launch_tested"])
 
+    def test_pack_manifest_accepts_required_static_artifacts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "main.patched.bin").write_bytes(b"code")
+            (root / "main.android.key").write_bytes(b"key")
+            (root / "pack.tsv").write_text(
+                "title_id\\t0100DBF01000A000\\n"
+                "target\\tandroid\\nmodules\\tmain\\nromfs\\tbase/romfs\\n",
+                encoding="utf-8"
+            )
+            result = autoport_validate.validate_pack(root)
+            self.assertTrue(result["static_valid"])
+            self.assertEqual(result["missing_artifacts"], [])
+
     def test_pack_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
