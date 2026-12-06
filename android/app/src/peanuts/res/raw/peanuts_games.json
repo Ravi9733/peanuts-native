@@ -296,6 +296,19 @@
       "note": "dm/games/0100AD80208A8000/README.md"
     },
     {
+      "title_id": "01009E701356A000",
+      "name": "Destroy All Humans!",
+      "profile_name": "Destroy All Humans!",
+      "builds": [],
+      "readme_update": "Bring-up pending",
+      "package": null,
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "profile": "dm/games/01009E701356A000/game.tsv",
+      "note": "dm/games/01009E701356A000/README.md"
+    },
+    {
       "title_id": "01001B300B9BE000",
       "name": "Diablo III: Eternal Collection",
       "profile_name": "Diablo III: Eternal Collection",
