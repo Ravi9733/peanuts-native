@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path, PurePosixPath
 
 TITLE_RE = re.compile(r"^[0-9A-F]{16}$")
@@ -41,13 +42,18 @@ def validate_pack(pack):
         for suffix in (".patched.bin", ".android.key"):
             if not (pack / f"{module}{suffix}").is_file():
                 missing.append(f"{module}{suffix}")
-    for key in ("romfs", "shaders"):
-        for value in rows.get(key, []):
-            rel = PurePosixPath(value)
-            if rel.is_absolute() or ".." in rel.parts:
-                raise ValueError(f"unsafe {key} path in manifest: {value}")
-            if not (pack / Path(*rel.parts)).exists():
-                missing.append(value)
+    # RomFS paths in pack.tsv are relative to the original dump, not the pack.
+    # Validate syntax only; the dump may be on another storage volume.
+    for value in rows.get("romfs", []):
+        rel = PurePosixPath(value)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ValueError(f"unsafe romfs path in manifest: {value}")
+    for value in rows.get("shaders", []):
+        rel = PurePosixPath(value)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ValueError(f"unsafe shaders path in manifest: {value}")
+        if not (pack / Path(*rel.parts)).exists():
+            missing.append(value)
     return {
         "title_id": title_id, "modules": modules, "missing_artifacts": missing,
         "static_valid": not missing, "device_launch_tested": False,
@@ -63,6 +69,8 @@ def smoke_test(package, device, seconds, output):
         base += ["-s", device]
     subprocess.run(base + ["get-state"], check=True, capture_output=True, text=True)
     subprocess.run(base + ["shell", "monkey", "-p", package, "1"], check=True, capture_output=True, text=True)
+    log = subprocess.run(base + ["logcat", "-d", "-t", "3000"], check=True, capture_output=True, text=True)
+    time.sleep(max(1, min(seconds, 120)))
     log = subprocess.run(base + ["logcat", "-d", "-t", "3000"], check=True, capture_output=True, text=True)
     text = log.stdout
     output.write_text(text, encoding="utf-8")
