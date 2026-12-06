@@ -5,9 +5,13 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport.py"
+DIAG_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_diagnose.py"
 SPEC = importlib.util.spec_from_file_location("autoport", SCRIPT)
 autoport = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(autoport)
+DIAG_SPEC = importlib.util.spec_from_file_location("autoport_diagnose", DIAG_SCRIPT)
+autoport_diagnose = importlib.util.module_from_spec(DIAG_SPEC)
+DIAG_SPEC.loader.exec_module(autoport_diagnose)
 
 
 class AutoPortInputTests(unittest.TestCase):
@@ -51,6 +55,19 @@ class AutoPortInputTests(unittest.TestCase):
             self.assertTrue((staged / "base" / "exefs").is_symlink())
             self.assertTrue((staged / "base" / "romfs").is_symlink())
             self.assertEqual((staged / "base" / "exefs").resolve(), (game / "exefs").resolve())
+
+    def test_diagnosis_classifies_memory_overflow(self):
+        report = autoport_diagnose.diagnose(
+            "SetHeapSize requested 0xc9400000 > app pool 0xcd500000",
+            stage="android_pack",
+        )
+        self.assertEqual(report["classification"], "memory_pool_overflow")
+        self.assertFalse(report["automatic_edit_performed"])
+
+    def test_unknown_failure_is_not_guessed(self):
+        report = autoport_diagnose.diagnose("some unrelated message")
+        self.assertEqual(report["classification"], "unclassified")
+        self.assertEqual(report["matches"], [])
 
 
 if __name__ == "__main__":
