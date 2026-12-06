@@ -32,3 +32,22 @@ jobs:
         run: python -m py_compile scripts/autoport.py scripts/autoport_diagnose.py scripts/autoport_repair.py scripts/autoport_compat.py scripts/autoport_validate.py scripts/autoport_profiles.py scripts/autoport_ai.py
       - name: Run AutoPort input tests
         run: python -m unittest dm/tools/tests/test_autoport.py -v
+
+  android-java:
+    name: Android launcher Java compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Compile launcher Java sources
+        working-directory: android/app
+        run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac -PnxGames=040074A01BF12000 -PnxPackEngine=fake
