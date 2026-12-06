@@ -3,6 +3,7 @@ import importlib.util
 import tempfile
 import unittest
 import subprocess
+from unittest import mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport.py"
@@ -426,6 +427,43 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             self.assertEqual((root / "scripts" / "sample.py").read_text(), "VALUE = 1\n")
             self.assertTrue((Path(result["worktree"]) / "scripts" / "sample.py").read_text().startswith("VALUE = 2"))
             subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", result["worktree"]], check=True)
+
+
+    def test_responses_api_output_text_extraction(self):
+        payload = {"output": [{"type": "message", "content": [
+            {"type": "output_text", "text": '{"schema":1}'}
+        ]}]}
+        self.assertEqual(autoport_ai.extract_responses_text(payload), '{"schema":1}')
+
+    def test_provider_requires_key_before_network(self):
+        artifact = {"schema": 1, "provider_call_performed": False}
+        with mock.patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "OPENAI_API_KEY"):
+                autoport_ai.call_openai_responses(artifact, api_key="")
+
+    def test_provider_request_uses_responses_endpoint_and_no_storage(self):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, size=-1):
+                return json.dumps({"output": [{"type": "message", "content": [
+                    {"type": "output_text", "text": '{"schema":1,"classification":"unclassified","summary":"no fix","patch":""}'}
+                ]}]}).encode()
+        artifact = {
+            "schema": 1, "provider_call_performed": False,
+            "planner_contract": "JSON only", "diagnosis": {"classification": "unclassified"},
+        }
+        with mock.patch.object(autoport_ai.urllib.request, "urlopen", return_value=FakeResponse()) as opened:
+            result = autoport_ai.call_openai_responses(artifact, api_key="test-secret", model="test-model")
+        self.assertIn('"schema":1', result)
+        request = opened.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-secret")
+        body = json.loads(request.data.decode())
+        self.assertFalse(body["store"])
+        self.assertEqual(body["model"], "test-model")
 
     def test_response_rejects_wrong_diagnosis_classification(self):
         response = {
