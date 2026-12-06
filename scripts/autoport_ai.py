@@ -9,6 +9,9 @@ import argparse
 import json
 import re
 import sys
+import subprocess
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import autoport_diagnose
@@ -133,6 +136,66 @@ def validate_response(response, expected_classification=None):
             "summary": summary, "patch_validation": details, "patch": patch}
 
 
+
+def apply_response_in_worktree(response, expected_classification, root=ROOT, worktree_parent=None):
+    """Apply a validated response in a new disposable worktree; never touch the caller's checkout."""
+    checked = validate_response(response, expected_classification)
+    if not checked["patch_present"]:
+        return {"applied": False, "reason": checked["reason"], "worktree": None}
+    root = Path(root).resolve()
+    def git(*args, check=True):
+        result = subprocess.run(["git", "-C", str(root), *args], text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        if check and result.returncode:
+            raise RuntimeError(result.stderr.strip() or "git command failed")
+        return result
+    top = Path(git("rev-parse", "--show-toplevel").stdout.strip()).resolve()
+    if top != root:
+        raise ValueError("--root must be the exact repository worktree root")
+    branch_now = git("branch", "--show-current").stdout.strip()
+    if branch_now.startswith("autoport-repair/"):
+        raise ValueError("cannot create a repair worktree from another repair worktree")
+    if git("status", "--porcelain").stdout.strip():
+        raise ValueError("source checkout must be clean; it will not be modified")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    branch = f"autoport-repair/ai-{stamp}"
+    parent = Path(worktree_parent).resolve() if worktree_parent else root.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    worktree = parent / f"{root.name}-repair-{stamp}"
+    if worktree.exists():
+        raise FileExistsError(f"repair worktree path already exists: {worktree}")
+    git("worktree", "add", "-b", branch, str(worktree), "HEAD")
+    patch_path = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".diff", delete=False) as stream:
+            stream.write(checked["patch"])
+            patch_path = Path(stream.name)
+        runner = ROOT / "scripts" / "autoport_repair.py"
+        result = subprocess.run(
+            [sys.executable, str(runner), str(patch_path), "--root", str(worktree), "--apply"],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+        )
+        try:
+            detail = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            detail = {"runner_output": result.stdout[-12000:]}
+        if result.returncode == 0 and detail.get("applied"):
+            return {"applied": True, "branch": branch, "worktree": str(worktree),
+                    "source_checkout_unchanged": True, "runner": detail}
+        git("worktree", "remove", "--force", str(worktree), check=False)
+        git("branch", "-D", branch, check=False)
+        return {"applied": False, "branch": branch, "worktree_removed": True,
+                "source_checkout_unchanged": True, "runner": detail}
+    except Exception:
+        git("worktree", "remove", "--force", str(worktree), check=False)
+        git("branch", "-D", branch, check=False)
+        raise
+    finally:
+        if patch_path and patch_path.exists():
+            patch_path.unlink()
+
+
+
 def main():
     parser = argparse.ArgumentParser(description="Prepare or validate a constrained AI repair request.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -145,6 +208,11 @@ def main():
     validate.add_argument("response", type=Path)
     validate.add_argument("--classification", required=True)
     validate.add_argument("--output", type=Path)
+    apply = sub.add_parser("apply-response")
+    apply.add_argument("response", type=Path)
+    apply.add_argument("--classification", required=True)
+    apply.add_argument("--root", type=Path, default=ROOT)
+    apply.add_argument("--worktree-parent", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -155,8 +223,13 @@ def main():
                               "provider_call_performed": False,
                               "source_files_included": [x["path"] for x in report["source_context"]]}, indent=2))
             return 0
-        response = validate_response(args.response.read_text(encoding="utf-8"),
-                                     args.classification)
+        raw_response = args.response.read_text(encoding="utf-8")
+        if args.command == "apply-response":
+            result = apply_response_in_worktree(raw_response, args.classification,
+                                                args.root, args.worktree_parent)
+            print(json.dumps(result, indent=2))
+            return 0 if result.get("applied") or result.get("reason") else 4
+        response = validate_response(raw_response, args.classification)
         rendered = json.dumps(response, indent=2)
         if args.output:
             args.output.write_text(rendered + "\n", encoding="utf-8")
