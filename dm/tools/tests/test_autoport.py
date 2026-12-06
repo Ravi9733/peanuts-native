@@ -454,7 +454,7 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             {"type": "output_text", "text": '{"schema":1,'},
             {"type": "output_text", "text": '"patch":""}'}
         ]}]}
-        self.assertEqual(autoport_ai.extract_responses_text(payload), '{"schema":1,\\n"patch":""}')
+        self.assertEqual(autoport_ai.extract_responses_text(payload), '{"schema":1,\n"patch":""}')
 
     def test_provider_request_uses_responses_endpoint_and_no_storage(self):
         class FakeResponse:
