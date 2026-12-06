@@ -38,6 +38,13 @@ AI_SPEC.loader.exec_module(autoport_ai)
 
 
 class AutoPortInputTests(unittest.TestCase):
+    def test_default_pack_path_matches_android_packer_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "game"
+            game.mkdir()
+            expected = Path(tmp) / "0100DBF01000A000-work" / "android-pack"
+            self.assertEqual(autoport.default_pack_path(game, "0100DBF01000A000"), expected)
+
     def test_title_id_is_inferred_from_dump_folder(self):
         self.assertEqual(
             autoport.title_id_from_path(Path("/games/Test [0100DBF01000A000]")),
