@@ -4,7 +4,7 @@ AutoPort is a reusable Android-first pipeline for turning a user's own extracted
 
 ## Product goal
 
-The normal path should be: select a game → inspect it → reuse known compatibility work → generate a profile → prepare code and shaders → build → validate → repair and retry. A game-specific failure should trigger a diagnosis and a bounded repair attempt, not an immediate dead-end.
+The normal path is: select a game → inspect it → reuse verified compatibility work → generate a profile → prepare code and shaders → build → static-validate the pack → diagnose and attempt a guarded repair when explicitly requested. A game-specific failure should trigger a diagnosis and a bounded repair attempt, not an immediate dead-end.
 
 The UI may keep routine diagnostics in the background, but it must never label a game or build successful unless the relevant build and launch checks actually passed.
 
@@ -52,7 +52,7 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 - Inspect only: `python3 scripts/autoport.py "/path/to/game dump" --json`
 - Inspect and generate a provisional profile: `python3 scripts/autoport.py "/path/to/game dump" --survey`
 - Generate/reuse a profile and run Android code preparation: `python3 scripts/autoport.py "/path/to/game dump" --android-pack --code-only`
-- Run the full Android pack pipeline (including shaders when tools/cache are available): `python3 scripts/autoport.py "/path/to/game dump" --android-pack`
+- Run the full Android pack pipeline (including shaders when tools/cache are available): `python3 scripts/autoport.py "/path/to/game dump" --android-pack` (runs static pack validation automatically after a successful full pack)
 - Skip shader compilation for a code-only bring-up: `--android-pack --no-shaders`
 - Classify a failed stage log: `python3 scripts/autoport_diagnose.py /path/to/android_pack.log --stage android_pack --json`
 
@@ -153,3 +153,8 @@ python3 scripts/autoport_ai.py repair-once /path/to/android_pack.log \
 ```
 
 It performs at most one provider request and one guarded isolated patch attempt. It never executes model-supplied shell commands and never launches a rebuild automatically. If the model returns an empty patch, the diagnostic and response artifacts remain available for review.
+
+
+## Automatic pack validation
+
+A successful full `autoport.py --android-pack` run now invokes `autoport_validate.py` against the packer's documented default output, `<game folder>/../<title ID>-work/android-pack`. The final job state is `validated` only when both packing and static validation succeed. `--code-only` deliberately stops at `code_prepared` because it does not create a complete pack. Static validation still does not equal a device launch or gameplay test.
