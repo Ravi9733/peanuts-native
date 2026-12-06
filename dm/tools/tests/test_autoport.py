@@ -110,6 +110,18 @@ index 1111111..2222222 100644
                 "deleted file mode 100644\n"
             )
 
+    def test_rejects_mismatched_diff_header_and_file_header(self):
+        patch = """diff --git a/scripts/safe.py b/scripts/safe.py
+index 1111111..2222222 100644
+--- a/scripts/safe.py
++++ b/scripts/other.py
+@@ -1 +1 @@
+-old
++new
+"""
+        with self.assertRaises(autoport_repair.PatchRejected):
+            autoport_repair.inspect_patch(patch)
+
     def test_rejects_non_python_files(self):
         with self.assertRaises(autoport_repair.PatchRejected):
             autoport_repair.inspect_patch(
