@@ -50,6 +50,16 @@ class AutoPortInputTests(unittest.TestCase):
             (root / "base" / "romfs").mkdir()
             self.assertEqual(autoport.dump_layout(root)[0], "base-layout")
 
+    def test_inspection_includes_local_compatibility_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "game-0100DBF01000A000"
+            (game / "exefs").mkdir(parents=True)
+            (game / "romfs").mkdir()
+            (game / "exefs" / "main").write_bytes(b"test main")
+            report, _, _ = autoport.inspect_game(game, None)
+            self.assertIn("compatibility", report)
+            self.assertEqual(report["compatibility"]["match"], "none")
+
     def test_unknown_layout_is_not_guessed(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(autoport.dump_layout(Path(tmp)), ("unknown", None, None))
