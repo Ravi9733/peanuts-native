@@ -6,7 +6,7 @@ AutoPort is a reusable Android-first pipeline for turning a user's own extracted
 
 The normal path is: select a game → inspect it → reuse verified compatibility work → generate a profile → prepare code and shaders → build → static-validate the pack → diagnose and attempt a guarded repair when explicitly requested. A game-specific failure should trigger a diagnosis and a bounded repair attempt, not an immediate dead-end.
 
-The UI may keep routine diagnostics in the background, but it must never label a game or build successful unless the relevant build and launch checks actually passed.
+The Android launcher exposes AutoPort under Settings › Help. It imports a selected text log into app-private storage, runs deterministic diagnosis locally, and offers an explicit-consent AI plan preview. The screen must never label a game or build successful unless the relevant build and launch checks actually passed.
 
 ## Pipeline
 
@@ -41,9 +41,9 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 - [x] Add pack artifact validation; shader source-to-library orchestration remains pending verified interfaces.
 - [x] Add guarded unified-diff validation and isolated patch/test runner (AI patch generation provider remains to be connected).
 - [x] Add opt-in adb launch/logcat smoke-test harness; sustained gameplay and FPS regression measurement remain pending.
-- [ ] Add native app UI integration (the CLI workflow is implemented; app UI is still separate).
+- [x] Add native Android AutoPort screen under Settings › Help, with local log selection/diagnosis and an explicit-consent AI plan preview in an isolated `:autoport` process. The screen does not apply patches or rebuild games.
 
-## First implementation
+## Android launcher integration\n\n`android/app/src/main/java/dev/nxnative/android/AutoPortActivity.java` is declared in the manifest in its own `:autoport` process and opened from Settings › Help in `MainActivity`. It accepts a user-picked text log (24 MiB cap), copies it into app-private storage, runs `autoport_diagnose.py` locally, and can prepare a sanitized request and send it to the OpenAI Responses API only after the user confirms consent and supplies an API model ID and key. The key is passed only to the native pack engine environment for that request and cleared afterwards. The UI displays a proposed summary/patch status only; it does not apply model patches, run a rebuild, or claim gameplay success. The Android Java compile is covered by the `android-java` CI job.\n\n## First implementation
 
 `scripts/autoport.py` is the initial safe entry point. It inspects extracted dump layouts without changing game data or repository profiles. With `--survey`, it invokes the profile-only survey path in a separate work directory and writes a provisional profile without starting an iOS/macOS build. It does not claim that a survey or pack is a successful playable build.
 
@@ -88,7 +88,7 @@ The diagnosis module provides deterministic triage. `scripts/autoport_ai.py` can
 
 ## Current implementation status (2026-12-06)
 
-- `autoport.py` now includes local executable-module fingerprints and a compatibility match result in its JSON/text inspection report. Override the database with `--compat-database`.
+- The native Android UI is integrated for local diagnosis and AI proposal preview; on-device patch application/rebuild remains intentionally disabled until a secure, reviewable Git/worktree implementation is available in the APK.\n- `autoport.py` now includes local executable-module fingerprints and a compatibility match result in its JSON/text inspection report. Override the database with `--compat-database`.
 - `autoport_compat.py` deliberately starts with an empty database. Exact title ID + all known module hashes are required for a high-confidence match; no match means no reuse. This is not a populated compatibility catalogue.
 - `autoport_validate.py` checks pack manifest structure and required rewritten module artifacts. Its opt-in adb smoke test clears logcat, requests launch, waits 1–120 seconds, checks process liveness and crash signatures. It does not prove rendering or gameplay.
 - Shader compilation and shader-map generation still use the existing Android packer. A separate shader orchestrator is intentionally deferred until the real shader tool interfaces and artifact contracts are verified.
