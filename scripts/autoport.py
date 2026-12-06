@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import autoport_compat
+import autoport_profiles
 TITLE_ID_RE = re.compile(r"(?<![0-9A-Fa-f])([0-9A-Fa-f]{16})(?![0-9A-Fa-f])")
 
 
@@ -75,6 +76,9 @@ def inspect_game(game, requested_id, compat_database=None):
                 "fingerprint": current,
                 **autoport_compat.match_fingerprint(current, database),
             }
+            result["profile_suggestions"] = autoport_profiles.suggest(
+                exefs, title_id, compat_database or autoport_compat.DB_DEFAULT, ROOT
+            )
         except (OSError, ValueError) as error:
             result["compatibility"] = {"match": "unavailable", "reason": str(error)}
     return result, exefs, romfs
