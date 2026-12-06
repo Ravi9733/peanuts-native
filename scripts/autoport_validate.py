@@ -68,14 +68,18 @@ def smoke_test(package, device, seconds, output):
     if device:
         base += ["-s", device]
     subprocess.run(base + ["get-state"], check=True, capture_output=True, text=True)
+    subprocess.run(base + ["logcat", "-c"], check=True, capture_output=True, text=True)
     subprocess.run(base + ["shell", "monkey", "-p", package, "1"], check=True, capture_output=True, text=True)
     time.sleep(max(1, min(seconds, 120)))
     log = subprocess.run(base + ["logcat", "-d", "-t", "3000"], check=True, capture_output=True, text=True)
     text = log.stdout
     output.write_text(text, encoding="utf-8")
+    pid = subprocess.run(base + ["shell", "pidof", package], check=False, capture_output=True, text=True)
+    process_alive = bool(pid.stdout.strip())
     crash = any(token in text for token in ("FATAL EXCEPTION", "Fatal signal", "SIGSEGV", "SIGABRT"))
     return {"launch_requested": True, "package": package, "device": device, "logcat": str(output),
-            "crash_signature_found": crash, "smoke_test_passed": not crash}
+            "process_alive_after_observation": process_alive, "crash_signature_found": crash,
+            "smoke_test_passed": process_alive and not crash}
 
 
 def main():
