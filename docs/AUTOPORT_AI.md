@@ -109,3 +109,13 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - Static validation now checks the pack's shader library path when a `shaders` row exists, requires the library header and adjacent `inputs.tsv`, and compares the embedded game/input stamps with the stamp file.
 - A library stamped for another title or with inconsistent inputs is rejected. Packs created with `--no-shaders` remain valid without a shader row.
 - This validates pack integrity and identity only; it does not run SPIR-V validation again or prove that the device GPU can load/render the library.
+
+
+## Constrained AI repair request workflow
+
+- Prepare a privacy-filtered request artifact: `python3 scripts/autoport_ai.py prepare /path/to/build.log --stage android_pack --output repair-request.json`.
+- The request contains deterministic diagnosis, bounded relevant Python source excerpts, a redacted log excerpt, and a strict response contract. It does not send data to an AI provider.
+- After an external planner returns JSON, validate it: `python3 scripts/autoport_ai.py validate-response repair-response.json --classification vulkan_device_lost`.
+- The response validator accepts only the expected diagnosis and a unified diff that passes `autoport_repair.py` path/type/size guards. It rejects game profiles, binaries, keys, firmware, shaders, cache data, shell commands as patch content, and out-of-scope files.
+- A validated patch is not yet applied. Applying still requires a clean disposable `autoport-repair/*` worktree and the existing compile/unit-test rollback gate.
+- Provider integration and autonomous retry remain unimplemented. No API credentials are embedded, requested, or transmitted by this tool.
