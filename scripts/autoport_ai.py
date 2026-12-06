@@ -157,11 +157,11 @@ def call_openai_responses(request_artifact, api_key=None, model=None, timeout=90
     """Explicit opt-in OpenAI Responses API call; secrets are read from environment."""
     import os
     api_key = api_key or os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise ValueError("OPENAI_API_KEY is not set; no provider request was sent")
     model = model or os.environ.get("AUTOPORT_AI_MODEL")
     if not model:
         raise ValueError("AUTOPORT_AI_MODEL is not set; choose a model available to your API project")
-    if not api_key:
-        raise ValueError("OPENAI_API_KEY is not set; no provider request was sent")
     if not isinstance(request_artifact, dict) or request_artifact.get("schema") != 1:
         raise ValueError("invalid AutoPort request artifact")
     if request_artifact.get("provider_call_performed") is not False:
