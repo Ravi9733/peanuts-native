@@ -11,6 +11,8 @@ import re
 import sys
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -137,6 +139,70 @@ def validate_response(response, expected_classification=None):
 
 
 
+
+def extract_responses_text(payload):
+    """Extract text output from a Responses API JSON object."""
+    chunks = []
+    for item in payload.get("output", []):
+        if item.get("type") != "message":
+            continue
+        for part in item.get("content", []):
+            if part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                chunks.append(part["text"])
+    if not chunks:
+        raise ValueError("provider response contained no output_text")
+    return "\\n".join(chunks)
+
+
+def call_openai_responses(request_artifact, api_key=None, model=None, timeout=90):
+    """Explicit opt-in OpenAI Responses API call; secrets are read from environment."""
+    import os
+    api_key = api_key or os.environ.get("OPENAI_API_KEY")
+    model = model or os.environ.get("AUTOPORT_AI_MODEL", "gpt-6.2-astra")
+    if not api_key:
+        raise ValueError("OPENAI_API_KEY is not set; no provider request was sent")
+    if not isinstance(request_artifact, dict) or request_artifact.get("schema") != 1:
+        raise ValueError("invalid AutoPort request artifact")
+    if request_artifact.get("provider_call_performed") is not False:
+        raise ValueError("request artifact must be a local prepared artifact")
+    prompt = (
+        request_artifact.get("planner_contract", "") + "\\n\\n"
+        "Return a JSON object only. Do not use markdown fences.\\n"
+        + json.dumps(request_artifact, ensure_ascii=False)
+    )
+    body = json.dumps({
+        "model": model,
+        "input": prompt,
+        "max_output_tokens": 12000,
+        "text": {"format": {"type": "json_object"}},
+        "store": False,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/responses",
+        data=body,
+        headers={"Authorization": "Bearer " + api_key,
+                 "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=max(5, min(int(timeout), 180))) as response:
+            raw = response.read(MAX_RESPONSE_CHARS + 1)
+    except urllib.error.HTTPError as error:
+        # Do not include request headers or API credentials in the raised message.
+        detail = error.read(4000).decode("utf-8", errors="replace")
+        raise RuntimeError(f"OpenAI Responses API HTTP {error.code}: {sanitize(detail)}") from None
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise RuntimeError(f"OpenAI Responses API request failed: {sanitize(error)}") from None
+    if len(raw) > MAX_RESPONSE_CHARS:
+        raise ValueError("provider response exceeds size limit")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("provider returned invalid JSON envelope") from error
+    return extract_responses_text(payload)
+
+
+
 def apply_response_in_worktree(response, expected_classification, root=ROOT, worktree_parent=None):
     """Apply a validated response in a new disposable worktree; never touch the caller's checkout."""
     checked = validate_response(response, expected_classification)
@@ -204,6 +270,11 @@ def main():
     prepare.add_argument("--stage", default="unknown")
     prepare.add_argument("--root", type=Path, default=ROOT)
     prepare.add_argument("--output", type=Path, required=True)
+    plan = sub.add_parser("plan", help="send a prepared request to OpenAI (explicit consent required)")
+    plan.add_argument("request", type=Path)
+    plan.add_argument("--output", type=Path, required=True)
+    plan.add_argument("--model")
+    plan.add_argument("--consent-send", action="store_true", help="confirm sanitized logs/source context may be sent to OpenAI")
     validate = sub.add_parser("validate-response")
     validate.add_argument("response", type=Path)
     validate.add_argument("--classification", required=True)
@@ -222,6 +293,18 @@ def main():
             print(json.dumps({"written": str(args.output), "classification": report["diagnosis"]["classification"],
                               "provider_call_performed": False,
                               "source_files_included": [x["path"] for x in report["source_context"]]}, indent=2))
+            return 0
+        if args.command == "plan":
+            if not args.consent_send:
+                raise ValueError("refusing external transmission without --consent-send")
+            artifact = json.loads(args.request.read_text(encoding="utf-8"))
+            text = call_openai_responses(artifact, model=args.model)
+            # Validate before writing the response artifact.
+            checked = validate_response(text, artifact.get("diagnosis", {}).get("classification"))
+            args.output.write_text(json.dumps(checked, indent=2) + "\\n", encoding="utf-8")
+            print(json.dumps({"provider": "openai-responses", "model": args.model or "environment default",
+                              "response_saved": str(args.output), "patch_present": checked["patch_present"],
+                              "patch_validation": checked.get("patch_validation")}, indent=2))
             return 0
         raw_response = args.response.read_text(encoding="utf-8")
         if args.command == "apply-response":
