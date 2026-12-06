@@ -31,7 +31,7 @@ SOURCE_MAP = {
 }
 
 SECRET_PATTERNS = (
-    re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|authorization|bearer)\b(\s*[:=]\s*)([^\s,;]+)"),
+    re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|authorization|bearer)\b(\s*[:=]\s*)(?:bearer\s+)?([^\s,;]+)"),
     re.compile(r"(?i)\b(gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,})\b"),
     re.compile(r"(?i)(https?://[^\s?]+)\?[^\s]+"),
     re.compile(r"(?m)(?:^|[\s=])([A-Za-z0-9+/]{100,}={0,2})(?=$|[\s])"),
