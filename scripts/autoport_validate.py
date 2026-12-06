@@ -62,13 +62,13 @@ def validate_pack(pack):
             missing.append(value)
             continue
         header = shader_lib.read_bytes()[:72]
-        embedded_game = header[40:56].rstrip(b"\\0").decode("ascii", errors="replace")
-        embedded_inputs = header[56:72].rstrip(b"\\0").decode("ascii", errors="replace")
+        embedded_game = header[40:56].rstrip(b"\0").decode("ascii", errors="replace")
+        embedded_inputs = header[56:72].rstrip(b"\0").decode("ascii", errors="replace")
         stamp_path = shader_lib.parent / "inputs.tsv"
         stamp = {}
         if stamp_path.is_file():
             for line in stamp_path.read_text(encoding="utf-8").splitlines():
-                key, sep, item = line.partition("\\t")
+                key, sep, item = line.partition("\t")
                 if sep and not line.startswith("#"):
                     stamp[key] = item
         if embedded_game != title_id or stamp.get("game") != title_id:
