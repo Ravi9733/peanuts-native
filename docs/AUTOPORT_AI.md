@@ -36,11 +36,11 @@ Unknown or fundamentally unsupported hardware/API requirements cannot be made co
 - [x] Create an isolated development branch without changing the user's Jump Force branch.
 - [x] Add a read-only game input inspector and survey launcher.
 - [x] Add machine-readable stage reports and resumable job state.
-- [ ] Add compatibility fingerprint database and profile candidate generator.
+- [x] Add exact executable-module fingerprint database and conservative matching (profile candidate suggestions remain review-only).
 - [ ] Integrate Android packer with verified profile hand-off.
-- [ ] Add shader pipeline orchestration and validation.
+- [x] Add pack artifact validation; shader source-to-library orchestration remains pending verified interfaces.
 - [x] Add guarded unified-diff validation and isolated patch/test runner (AI patch generation provider remains to be connected).
-- [ ] Add device smoke tests and performance regression checks.
+- [x] Add opt-in adb launch/logcat smoke-test harness; sustained gameplay and FPS regression measurement remain pending.
 - [ ] Add app UI integration.
 
 ## First implementation
@@ -68,3 +68,19 @@ The diagnosis module is deterministic triage, not an autonomous code-writing AI.
 - Apply mode requires a clean Git worktree on a branch named `autoport-repair/*`. It accepts existing Python files only under `scripts/` and `dm/`; no game dumps, title profiles, shader caches, keys, binaries, file deletions or renames are accepted.
 - A successful patch remains uncommitted for review. If compile or unit tests fail, the runner resets that isolated worktree to its original HEAD.
 - Patch generation by an external AI provider, compatibility-fingerprint reuse, and device-level launch validation are not implemented by this runner.
+
+
+## Compatibility fingerprints and profile matching
+
+- Local database: `dm/tools/autoport_compatibility.json`. It starts empty; no game compatibility is implied.
+- Generate and query a fingerprint: `python3 scripts/autoport_compat.py match --exefs "/path/to/exefs" --title-id 0100DBF01000A000`
+- Fingerprints hash only known executable modules (main, rtld, sdk and selected subsdk files). No game assets, RomFS, keys, firmware or shader data are indexed.
+- Exact title ID + exact module hashes are the only high-confidence match. Same-title/different-build matches are low-confidence; cross-title main-hash matches are review-only. The matcher never silently copies or applies a profile.
+- Records can be added only after a validation result is reviewed. Validation levels are `static`, `device_smoke`, and `gameplay`; the schema does not claim that an empty database contains supported games.
+
+## Pack validation and device smoke test
+
+- Static artifact check: `python3 scripts/autoport_validate.py "/path/to/android-pack"`
+- Explicit device launch/logcat check: `python3 scripts/autoport_validate.py "/path/to/android-pack" --smoke-test --package dev.nxnative.android.peanuts`
+- The optional smoke test requires adb and an already-installed app/device. It checks a launch request and crash signatures in logcat; it is not a gameplay, graphics correctness, frame-time or long-session stability test.
+- Shader library generation remains delegated to the existing packer because its internal interfaces and game-specific shader inputs must be verified before adding another orchestration layer.
