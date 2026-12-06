@@ -536,6 +536,9 @@ class AutoPortAndroidUiContractTests(unittest.TestCase):
         self.assertIn('"--consent-send"', source)
         self.assertIn('setenv("OPENAI_API_KEY", "")', source)
         self.assertIn('setenv("AUTOPORT_AI_MODEL", "")', source)
+        self.assertIn('Review sanitized AI request', source)
+        self.assertIn('setPositiveButton("Send to OpenAI"', source)
+        self.assertLess(source.index('showRequestReview(request, safePreview)'), source.index('"--consent-send"'))
         self.assertIn('No patch was applied and no game was rebuilt.', source)
         self.assertNotIn('"repair-once"', source)
 
