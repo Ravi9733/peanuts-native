@@ -245,7 +245,7 @@ class AutoPortProfileSuggestionTests(unittest.TestCase):
             title_id = "0100DBF01000A000"
             profile = root / "dm" / "games" / title_id / "game.tsv"
             profile.parent.mkdir(parents=True)
-            profile.write_text("title_id\\t" + title_id + "\\n", encoding="utf-8")
+            profile.write_text("title_id\t" + title_id + "\n", encoding="utf-8")
             fingerprint = autoport_compat.fingerprint(exefs, title_id)
             record = {
                 "title_id": title_id,
@@ -267,7 +267,7 @@ class AutoPortProfileSuggestionTests(unittest.TestCase):
             title_id = "0100DBF01000A000"
             profile = root / "dm" / "games" / title_id / "game.tsv"
             profile.parent.mkdir(parents=True)
-            profile.write_text("changed\\n", encoding="utf-8")
+            profile.write_text("changed\n", encoding="utf-8")
             record = {
                 "title_id": title_id,
                 "profile_path": f"dm/games/{title_id}/game.tsv",
