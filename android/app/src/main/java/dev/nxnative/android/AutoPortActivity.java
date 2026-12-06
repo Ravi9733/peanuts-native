@@ -172,6 +172,68 @@ public final class AutoPortActivity extends Activity {
 
     private void askAiConsent() {
         if (selectedLog == null) return;
+        File request = new File(workDir(), "repair-request.json");
+        File output = new File(workDir(), "ai-plan-output.log");
+        File log = selectedLog;
+        String where = stage.getText().toString().trim();
+        if (where.isEmpty()) where = "unknown";
+        diagnose.setEnabled(false);
+        plan.setEnabled(false);
+        status.setText("Preparing sanitized request locally — nothing is sent yet…");
+        new Thread(() -> {
+            int rc = 1;
+            String preview = "";
+            String error = "";
+            try {
+                PackNative.context(getApplicationContext());
+                rc = PackNative.packRun("scripts/autoport_ai.py",
+                        new String[]{"prepare", log.getPath(), "--stage", where, "--output", request.getPath()},
+                        output.getPath());
+                if (rc == 0) {
+                    preview = Files.readString(request.toPath(), StandardCharsets.UTF_8);
+                    if (preview.length() > 24000) preview = preview.substring(0, 24000) + "\\n… preview truncated; the full bounded request remains in app-private storage.";
+                } else if (output.isFile()) error = Files.readString(output.toPath(), StandardCharsets.UTF_8);
+            } catch (Throwable e) {
+                error = e.toString();
+                rc = 1;
+            }
+            final int exit = rc;
+            final String safePreview = preview;
+            final String detail = error;
+            ui.post(() -> {
+                diagnose.setEnabled(true);
+                plan.setEnabled(selectedLog != null);
+                if (exit != 0 || !request.isFile()) {
+                    status.setText("Local request preparation failed · exit " + exit);
+                    result.setText(detail.isEmpty() ? "No request was produced." : detail);
+                    return;
+                }
+                status.setText("Sanitized request prepared locally · not sent");
+                showRequestReview(request, safePreview);
+            });
+        }, "autoport-ai-prepare").start();
+    }
+
+    private void showRequestReview(File request, String previewText) {
+        TextView preview = Ui.body(this, previewText);
+        preview.setTextIsSelectable(true);
+        preview.setTextSize(12);
+        preview.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(preview);
+        new AlertDialog.Builder(this).setTitle("Review sanitized AI request")
+                .setMessage("Review the exact redacted request below. Nothing has been sent to a provider.")
+                .setView(scroll)
+                .setNegativeButton("Cancel", (d, which) -> status.setText("AI request kept locally · not sent"))
+                .setPositiveButton("Continue", (d, which) -> showAiConsent(request))
+                .show();
+    }
+
+    private void showAiConsent(File request) {
+        if (!request.isFile()) {
+            Toast.makeText(this, "The prepared request is no longer available", Toast.LENGTH_LONG).show();
+            return;
+        }
         LinearLayout fields = new LinearLayout(this);
         fields.setOrientation(LinearLayout.VERTICAL);
         fields.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), 0);
@@ -184,60 +246,51 @@ public final class AutoPortActivity extends Activity {
         key.setHint("OpenAI API key (not saved)");
         key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         fields.addView(key);
-        new AlertDialog.Builder(this).setTitle("Send sanitized data to OpenAI?")
-                .setMessage("Only continue if you agree to send the sanitized log excerpt and selected source snippets. The full original log is not sent. The API key is not stored.")
+        new AlertDialog.Builder(this).setTitle("Send reviewed request to OpenAI?")
+                .setMessage("By tapping Send to OpenAI, you agree to transmit the reviewed sanitized request. The API key is used only for this request and is not saved.")
                 .setView(fields)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Review and send", (d, which) -> {
+                .setNegativeButton("Cancel", (d, which) -> status.setText("AI request kept locally · not sent"))
+                .setPositiveButton("Send to OpenAI", (d, which) -> {
                     String apiKey = key.getText().toString().trim();
                     String modelId = model.getText().toString().trim();
                     if (apiKey.isEmpty() || modelId.isEmpty()) {
                         Toast.makeText(this, "Enter both the API key and model ID", Toast.LENGTH_LONG).show();
                         return;
                     }
-                    createPlan(apiKey, modelId);
+                    createPlan(request, apiKey, modelId);
                     key.setText("");
                 }).show();
     }
 
-    private void createPlan(String apiKey, String modelId) {
-        File request = new File(workDir(), "repair-request.json");
+    private void createPlan(File request, String apiKey, String modelId) {
         File response = new File(workDir(), "repair-response.json");
         File output = new File(workDir(), "ai-plan-output.log");
         diagnose.setEnabled(false);
         plan.setEnabled(false);
-        status.setText("Preparing sanitized request locally…");
+        status.setText("Sending reviewed sanitized request to OpenAI…");
         new Thread(() -> {
             int rc = 1;
             String message = "";
             try {
                 PackNative.context(getApplicationContext());
-                String where = stage.getText().toString().trim();
-                if (where.isEmpty()) where = "unknown";
+                PackEngine.setenv("OPENAI_API_KEY", apiKey);
+                PackEngine.setenv("AUTOPORT_AI_MODEL", modelId);
                 rc = PackNative.packRun("scripts/autoport_ai.py",
-                        new String[]{"prepare", selectedLog.getPath(), "--stage", where, "--output", request.getPath()},
+                        new String[]{"plan", request.getPath(), "--output", response.getPath(),
+                                "--model", modelId, "--consent-send"},
                         output.getPath());
-                if (rc == 0) {
-                    PackEngine.setenv("OPENAI_API_KEY", apiKey);
-                    PackEngine.setenv("AUTOPORT_AI_MODEL", modelId);
-                    rc = PackNative.packRun("scripts/autoport_ai.py",
-                            new String[]{"plan", request.getPath(), "--output", response.getPath(),
-                                    "--model", modelId, "--consent-send"},
-                            output.getPath());
-                    PackEngine.setenv("OPENAI_API_KEY", "");
-                    PackEngine.setenv("AUTOPORT_AI_MODEL", "");
-                }
                 if (response.isFile()) {
                     JSONObject j = new JSONObject(Files.readString(response.toPath()));
                     message = "AI summary: " + j.optString("summary", "No summary")
-                            + "\n\nPatch proposed: " + !j.optString("patch", "").trim().isEmpty()
-                            + "\n\nSafety: proposal only. No patch was applied and no game was rebuilt.";
-                } else if (output.isFile()) message = Files.readString(output.toPath());
+                            + "\\n\\nPatch proposed: " + !j.optString("patch", "").trim().isEmpty()
+                            + "\\n\\nSafety: proposal only. No patch was applied and no game was rebuilt.";
+                } else if (output.isFile()) message = Files.readString(output.toPath(), StandardCharsets.UTF_8);
             } catch (Throwable e) {
-                PackEngine.setenv("OPENAI_API_KEY", "");
-                PackEngine.setenv("AUTOPORT_AI_MODEL", "");
                 message = e.toString();
                 rc = 1;
+            } finally {
+                try { PackEngine.setenv("OPENAI_API_KEY", ""); } catch (Throwable ignored) {}
+                try { PackEngine.setenv("AUTOPORT_AI_MODEL", ""); } catch (Throwable ignored) {}
             }
             final int exit = rc;
             final String report = message;
@@ -249,4 +302,5 @@ public final class AutoPortActivity extends Activity {
             });
         }, "autoport-ai-plan").start();
     }
+}
 }
