@@ -263,6 +263,34 @@ def apply_response_in_worktree(response, expected_classification, root=ROOT, wor
 
 
 
+
+def rebuild_in_worktree(worktree, game_path, jobs=1, no_shaders=False, code_only=False):
+    """Run the real AutoPort pack pipeline only when the caller explicitly requests it."""
+    worktree = Path(worktree).resolve()
+    game_path = Path(game_path).expanduser().resolve()
+    if not game_path.is_dir():
+        raise ValueError(f"rebuild game folder does not exist: {game_path}")
+    if jobs < 1:
+        raise ValueError("rebuild jobs must be at least 1")
+    entry = worktree / "scripts" / "autoport.py"
+    if not entry.is_file():
+        raise ValueError("repair worktree has no AutoPort entry point")
+    command = [sys.executable, str(entry), str(game_path), "--android-pack", "-j", str(jobs)]
+    if no_shaders:
+        command.append("--no-shaders")
+    if code_only:
+        command.append("--code-only")
+    log_path = worktree / "autoport-rebuild.log"
+    with log_path.open("w", encoding="utf-8") as stream:
+        result = subprocess.run(command, cwd=worktree, stdout=stream,
+                                stderr=subprocess.STDOUT, check=False)
+    return {"exit_code": result.returncode, "log": str(log_path),
+            "game_path": str(game_path), "code_only": bool(code_only),
+            "static_validation_requested": not code_only,
+            "command": command}
+
+
+
 def main():
     parser = argparse.ArgumentParser(description="Prepare or validate a constrained AI repair request.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -285,6 +313,10 @@ def main():
     repair.add_argument("--consent-send", action="store_true", help="confirm sanitized logs/source context may be sent to OpenAI")
     repair.add_argument("--request-output", type=Path, default=Path("repair-request.json"))
     repair.add_argument("--response-output", type=Path, default=Path("repair-response.json"))
+    repair.add_argument("--rebuild-game", type=Path, help="explicitly rebuild this extracted game after a patch passes tests")
+    repair.add_argument("--rebuild-jobs", type=int, default=1)
+    repair.add_argument("--rebuild-no-shaders", action="store_true")
+    repair.add_argument("--rebuild-code-only", action="store_true")
     validate = sub.add_parser("validate-response")
     validate.add_argument("response", type=Path)
     validate.add_argument("--classification", required=True)
@@ -322,10 +354,19 @@ def main():
                 return 0
             applied = apply_response_in_worktree(parsed, artifact["diagnosis"]["classification"],
                                                  args.root.resolve(), args.worktree_parent)
+            rebuild = None
+            if applied.get("applied") and args.rebuild_game:
+                rebuild = rebuild_in_worktree(
+                    applied["worktree"], args.rebuild_game, args.rebuild_jobs,
+                    args.rebuild_no_shaders, args.rebuild_code_only,
+                )
             print(json.dumps({"provider": "openai-responses", "classification": checked["classification"],
                               "patch_present": True, "request": str(args.request_output),
-                              "response": str(args.response_output), "repair": applied}, indent=2))
-            return 0 if applied.get("applied") else 4
+                              "response": str(args.response_output), "repair": applied,
+                              "rebuild": rebuild}, indent=2))
+            if not applied.get("applied"):
+                return 4
+            return rebuild["exit_code"] if rebuild else 0
         if args.command == "plan":
             if not args.consent_send:
                 raise ValueError("refusing external transmission without --consent-send")
