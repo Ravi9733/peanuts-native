@@ -83,7 +83,7 @@ def inspect_patch(data):
             files.append(left)
             current = left
         elif line.startswith("--- "):
-            path = line[4:].split("\\t", 1)[0]
+            path = line[4:].split("\t", 1)[0]
             if not path.startswith("a/"):
                 raise PatchRejected("patch must modify existing files only")
             old_path = safe_source_path(path[2:])
