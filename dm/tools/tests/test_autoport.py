@@ -24,6 +24,10 @@ VALIDATE_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_va
 VALIDATE_SPEC = importlib.util.spec_from_file_location("autoport_validate", VALIDATE_SCRIPT)
 autoport_validate = importlib.util.module_from_spec(VALIDATE_SPEC)
 VALIDATE_SPEC.loader.exec_module(autoport_validate)
+PROFILE_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_profiles.py"
+PROFILE_SPEC = importlib.util.spec_from_file_location("autoport_profiles", PROFILE_SCRIPT)
+autoport_profiles = importlib.util.module_from_spec(PROFILE_SPEC)
+PROFILE_SPEC.loader.exec_module(autoport_profiles)
 
 
 class AutoPortInputTests(unittest.TestCase):
@@ -201,8 +205,8 @@ class AutoPortPackValidationTests(unittest.TestCase):
             (root / "main.patched.bin").write_bytes(b"code")
             (root / "main.android.key").write_bytes(b"key")
             (root / "pack.tsv").write_text(
-                "title_id\\t0100DBF01000A000\\n"
-                "target\\tandroid\\nmodules\\tmain\\nromfs\\tbase/romfs\\n",
+                "title_id\t0100DBF01000A000\n"
+                "target\tandroid\nmodules\tmain\nromfs\tbase/romfs\n",
                 encoding="utf-8"
             )
             result = autoport_validate.validate_pack(root)
@@ -219,6 +223,64 @@ class AutoPortPackValidationTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 autoport_validate.validate_pack(root)
+
+
+class AutoPortProfileSuggestionTests(unittest.TestCase):
+    def test_exact_fingerprint_suggests_only_hash_verified_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exefs = root / "exefs"
+            exefs.mkdir()
+            (exefs / "main").write_bytes(b"same executable")
+            title_id = "0100DBF01000A000"
+            profile = root / "dm" / "games" / title_id / "game.tsv"
+            profile.parent.mkdir(parents=True)
+            profile.write_text("title_id\\t" + title_id + "\\n", encoding="utf-8")
+            fingerprint = autoport_compat.fingerprint(exefs, title_id)
+            record = {
+                "title_id": title_id,
+                "modules": fingerprint["modules"],
+                "validation": "device_smoke",
+                "profile_path": f"dm/games/{title_id}/game.tsv",
+                "profile_sha256": autoport_profiles.file_sha256(profile),
+            }
+            db = root / "db.json"
+            db.write_text(__import__("json").dumps({"schema": 1, "records": [record]}), encoding="utf-8")
+            result = autoport_profiles.suggest(exefs, title_id, db, root)
+            self.assertEqual(len(result["suggestions"]), 1)
+            self.assertTrue(result["suggestions"][0]["reuse_allowed"])
+            self.assertFalse(result["automatic_copy_performed"])
+
+    def test_profile_hash_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            title_id = "0100DBF01000A000"
+            profile = root / "dm" / "games" / title_id / "game.tsv"
+            profile.parent.mkdir(parents=True)
+            profile.write_text("changed\\n", encoding="utf-8")
+            record = {
+                "title_id": title_id,
+                "profile_path": f"dm/games/{title_id}/game.tsv",
+                "profile_sha256": "0" * 64,
+            }
+            _, reason = autoport_profiles.resolve_profile(root, record)
+            self.assertIn("hash mismatch", reason)
+
+    def test_cross_title_match_never_suggests_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exefs = root / "exefs"
+            exefs.mkdir()
+            (exefs / "main").write_bytes(b"shared")
+            current_id = "0100DBF01000A000"
+            other_id = "0100123400000000"
+            modules = autoport_compat.fingerprint(exefs, current_id)["modules"]
+            record = {"title_id": other_id, "modules": modules, "validation": "gameplay"}
+            db = root / "db.json"
+            db.write_text(__import__("json").dumps({"schema": 1, "records": [record]}), encoding="utf-8")
+            result = autoport_profiles.suggest(exefs, current_id, db, root)
+            self.assertEqual(result["suggestions"], [])
+            self.assertEqual(result["fingerprint_match"], "same_main_hash_other_title")
 
 
 if __name__ == "__main__":
