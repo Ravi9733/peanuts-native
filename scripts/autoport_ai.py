@@ -71,7 +71,7 @@ def source_context(root, classification):
         if remaining <= 0:
             break
         excerpt = source[:min(remaining, 9000)]
-        snippets.append({"path": relative, "content": excerpt})
+        snippets.append({"path": relative, "content": sanitize(excerpt)})
         total += len(excerpt)
     return snippets
 
