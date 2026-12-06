@@ -15,6 +15,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import autoport_compat
 TITLE_ID_RE = re.compile(r"(?<![0-9A-Fa-f])([0-9A-Fa-f]{16})(?![0-9A-Fa-f])")
 
 
@@ -43,7 +45,7 @@ def inventory(romfs):
     return {"romfs_files": count, "romfs_bytes": total}
 
 
-def inspect_game(game, requested_id):
+def inspect_game(game, requested_id, compat_database=None):
     layout, exefs, romfs = dump_layout(game)
     title_id = (requested_id or title_id_from_path(game) or "").upper() or None
     modules = []
@@ -65,6 +67,16 @@ def inspect_game(game, requested_id):
     }
     if romfs:
         result.update(inventory(romfs))
+    if exefs and title_id and re.fullmatch(r"[0-9A-Fa-f]{16}", title_id):
+        try:
+            current = autoport_compat.fingerprint(exefs, title_id)
+            database = autoport_compat.load_database(compat_database or autoport_compat.DB_DEFAULT)
+            result["compatibility"] = {
+                "fingerprint": current,
+                **autoport_compat.match_fingerprint(current, database),
+            }
+        except (OSError, ValueError) as error:
+            result["compatibility"] = {"match": "unavailable", "reason": str(error)}
     return result, exefs, romfs
 
 
@@ -112,6 +124,7 @@ def main():
     parser = argparse.ArgumentParser(description="AutoPort game inspection and Android preparation.")
     parser.add_argument("game", type=Path, help="extracted game folder")
     parser.add_argument("--title-id", help="16-digit title ID; inferred from folder name when possible")
+    parser.add_argument("--compat-database", type=Path, help="local compatibility database JSON")
     parser.add_argument("--work-dir", type=Path, help="work directory (default: sibling <title-id>_autoport)")
     parser.add_argument("--survey", action="store_true", help="run survey and generate a provisional profile")
     parser.add_argument("--android-pack", action="store_true", help="generate/reuse a profile, then run the Android packer")
@@ -127,7 +140,7 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
 
-    report, exefs, romfs = inspect_game(game_path, args.title_id)
+    report, exefs, romfs = inspect_game(game_path, args.title_id, args.compat_database)
     title_id = report["title_id"]
     if title_id and not re.fullmatch(r"[0-9A-F]{16}", title_id):
         parser.error("--title-id must be exactly 16 hexadecimal characters")
