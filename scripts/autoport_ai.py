@@ -351,7 +351,7 @@ def main():
             args.output.write_text(rendered + "\n", encoding="utf-8")
         print(rendered)
         return 0
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RuntimeError) as error:
         print(json.dumps({"accepted": False, "error": str(error)}), file=sys.stderr)
         return 2
 
