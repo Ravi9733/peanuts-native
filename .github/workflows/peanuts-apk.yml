@@ -1,0 +1,63 @@
+name: Peanuts Native Android APK
+
+on:
+  push:
+    branches: [autoport-ai-engine]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: peanuts-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Build real Peanuts Native APK
+    runs-on: macos-14
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Android SDK and NDK
+        run: |
+          SDKMANAGER="$(find "$HOME/Library/Android/sdk" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_HOME=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$HOME/Library/Android/sdk/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Build the on-device packer for arm64 Android
+        run: zsh android/ondevice/build.sh "$RUNNER_TEMP/nxnative-packer" all
+      - name: Build the Peanuts Native debug APK
+        working-directory: android/app
+        run: |
+          ./gradlew --no-daemon --stacktrace assembleDebug \
+            -PnxApp=peanuts \
+            -PnxPackEngine=native \
+            -PnxPackStage="$RUNNER_TEMP/nxnative-packer/stage"
+      - name: Verify APK contents and package identity
+        run: |
+          APK="$(find android/app/build/outputs/apk -type f -name '*.apk' | head -1)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='dev.nxnative.android.peanuts'"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/(libnxpack|libdmsh_xlate|libSPIRV-Tools-shared|libnxhost|libnxlaunch)'
+          mkdir -p dist
+          cp "$APK" dist/Peanuts-Native-autoport-debug.apk
+          shasum -a 256 dist/Peanuts-Native-autoport-debug.apk | tee dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Peanuts-Native-autoport-debug
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
