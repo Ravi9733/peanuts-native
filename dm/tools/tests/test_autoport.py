@@ -176,8 +176,8 @@ class AutoPortPackValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "pack.tsv").write_text(
-                "title_id\\t0100DBF01000A000\\n"
-                "target\\tandroid\\nmodules\\tmain\\nromfs\\tromfs\\n",
+                "title_id\t0100DBF01000A000\n"
+                "target\tandroid\nmodules\tmain\nromfs\tromfs\n",
                 encoding="utf-8"
             )
             result = autoport_validate.validate_pack(root)
@@ -189,8 +189,8 @@ class AutoPortPackValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "pack.tsv").write_text(
-                "title_id\\t0100DBF01000A000\\ntarget\\tandroid\\n"
-                "modules\\tmain\\nromfs\\t../outside\\n",
+                "title_id\t0100DBF01000A000\ntarget\tandroid\n"
+                "modules\tmain\nromfs\t../outside\n",
                 encoding="utf-8"
             )
             with self.assertRaises(ValueError):
