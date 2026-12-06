@@ -100,6 +100,12 @@ def prepare_survey_input(game, layout, exefs, romfs, work_dir):
     return staged
 
 
+
+def default_pack_path(game_path, title_id):
+    """Default output used by pack_android.py for AutoPort's full Android pack."""
+    return Path(game_path).resolve().parent / f"{title_id}-work" / "android-pack"
+
+
 def save_state(work_dir, state):
     work_dir.mkdir(parents=True, exist_ok=True)
     tmp = work_dir / "autoport-state.json.tmp"
@@ -214,9 +220,26 @@ def main():
         if args.code_only:
             command.append("--code-only")
         code = run_stage("android_pack", command, ROOT, work_dir, state)
-        state["status"] = "failed" if code else ("code_prepared" if args.code_only else "pack_complete")
+        if code:
+            state["status"] = "failed"
+            save_state(work_dir, state)
+            return code
+        if args.code_only:
+            state["status"] = "code_prepared"
+            save_state(work_dir, state)
+            return 0
+
+        pack_dir = default_pack_path(game_path, title_id)
+        validate_command = [
+            sys.executable, str(ROOT / "scripts" / "autoport_validate.py"),
+            str(pack_dir),
+        ]
+        validation_code = run_stage("static_validation", validate_command, ROOT, work_dir, state)
+        state["pack_path"] = str(pack_dir)
+        state["status"] = "validated" if validation_code == 0 else "validation_failed"
         save_state(work_dir, state)
-        return code
+        print(f"[AutoPort] {state['status']}; pack={pack_dir}; state={work_dir / 'autoport-state.json'}")
+        return validation_code
 
     state["status"] = "profile_ready" if need_profile else "inspection_complete"
     save_state(work_dir, state)
