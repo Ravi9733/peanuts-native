@@ -143,7 +143,7 @@ The diagnosis module provides deterministic triage. `scripts/autoport_ai.py` can
 
 ## One-shot AI repair command
 
-After setting `OPENAI_API_KEY` and `AUTOPORT_AI_MODEL`, inspect the generated request artifact before sending it. The combined command is deliberately explicit:
+For review before transmission, use the two-stage flow: first run `prepare`, open and inspect `repair-request.json`, then run `plan ... --consent-send`. Validate and apply the saved response separately. The shorter `repair-once` command below is a convenience path: the consent flag authorizes sending the newly generated sanitized request immediately, without a review pause.
 
 ```sh
 python3 scripts/autoport_ai.py repair-once /path/to/android_pack.log \
