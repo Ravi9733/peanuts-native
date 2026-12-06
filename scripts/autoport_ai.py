@@ -151,14 +151,16 @@ def extract_responses_text(payload):
                 chunks.append(part["text"])
     if not chunks:
         raise ValueError("provider response contained no output_text")
-    return "\\n".join(chunks)
+    return "\n".join(chunks)
 
 
 def call_openai_responses(request_artifact, api_key=None, model=None, timeout=90):
     """Explicit opt-in OpenAI Responses API call; secrets are read from environment."""
     import os
     api_key = api_key or os.environ.get("OPENAI_API_KEY")
-    model = model or os.environ.get("AUTOPORT_AI_MODEL", "gpt-6.2-astra")
+    model = model or os.environ.get("AUTOPORT_AI_MODEL")
+    if not model:
+        raise ValueError("AUTOPORT_AI_MODEL is not set; choose a model available to your API project")
     if not api_key:
         raise ValueError("OPENAI_API_KEY is not set; no provider request was sent")
     if not isinstance(request_artifact, dict) or request_artifact.get("schema") != 1:
@@ -166,8 +168,8 @@ def call_openai_responses(request_artifact, api_key=None, model=None, timeout=90
     if request_artifact.get("provider_call_performed") is not False:
         raise ValueError("request artifact must be a local prepared artifact")
     prompt = (
-        request_artifact.get("planner_contract", "") + "\\n\\n"
-        "Return a JSON object only. Do not use markdown fences.\\n"
+        request_artifact.get("planner_contract", "") + "\n\n"
+        "Return a JSON object only. Do not use markdown fences.\n"
         + json.dumps(request_artifact, ensure_ascii=False)
     )
     body = json.dumps({
@@ -275,6 +277,15 @@ def main():
     plan.add_argument("--output", type=Path, required=True)
     plan.add_argument("--model")
     plan.add_argument("--consent-send", action="store_true", help="confirm sanitized logs/source context may be sent to OpenAI")
+    repair = sub.add_parser("repair-once", help="one explicit AI proposal and guarded isolated apply; no automatic rebuild")
+    repair.add_argument("log", type=Path)
+    repair.add_argument("--stage", default="unknown")
+    repair.add_argument("--root", type=Path, default=ROOT)
+    repair.add_argument("--worktree-parent", type=Path)
+    repair.add_argument("--model")
+    repair.add_argument("--consent-send", action="store_true", help="confirm sanitized logs/source context may be sent to OpenAI")
+    repair.add_argument("--request-output", type=Path, default=Path("repair-request.json"))
+    repair.add_argument("--response-output", type=Path, default=Path("repair-response.json"))
     validate = sub.add_parser("validate-response")
     validate.add_argument("response", type=Path)
     validate.add_argument("--classification", required=True)
@@ -294,14 +305,37 @@ def main():
                               "provider_call_performed": False,
                               "source_files_included": [x["path"] for x in report["source_context"]]}, indent=2))
             return 0
+        if args.command == "repair-once":
+            if not args.consent_send:
+                raise ValueError("refusing external transmission without --consent-send")
+            artifact = prepare_request(args.log.read_text(encoding="utf-8", errors="replace"),
+                                       args.stage, args.root.resolve())
+            args.request_output.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+            raw = call_openai_responses(artifact, model=args.model)
+            parsed = json.loads(raw)
+            checked = validate_response(parsed, artifact["diagnosis"]["classification"])
+            args.response_output.write_text(json.dumps(parsed, indent=2) + "\n", encoding="utf-8")
+            if not checked["patch_present"]:
+                print(json.dumps({"provider": "openai-responses", "classification": checked["classification"],
+                                  "patch_present": False, "applied": False,
+                                  "reason": checked["reason"], "request": str(args.request_output),
+                                  "response": str(args.response_output)}, indent=2))
+                return 0
+            applied = apply_response_in_worktree(parsed, artifact["diagnosis"]["classification"],
+                                                 args.root.resolve(), args.worktree_parent)
+            print(json.dumps({"provider": "openai-responses", "classification": checked["classification"],
+                              "patch_present": True, "request": str(args.request_output),
+                              "response": str(args.response_output), "repair": applied}, indent=2))
+            return 0 if applied.get("applied") else 4
         if args.command == "plan":
             if not args.consent_send:
                 raise ValueError("refusing external transmission without --consent-send")
             artifact = json.loads(args.request.read_text(encoding="utf-8"))
             text = call_openai_responses(artifact, model=args.model)
             # Validate before writing the response artifact.
-            checked = validate_response(text, artifact.get("diagnosis", {}).get("classification"))
-            args.output.write_text(json.dumps(checked, indent=2) + "\\n", encoding="utf-8")
+            parsed = json.loads(text)
+            checked = validate_response(parsed, artifact.get("diagnosis", {}).get("classification"))
+            args.output.write_text(json.dumps(parsed, indent=2) + "\n", encoding="utf-8")
             print(json.dumps({"provider": "openai-responses", "model": args.model or "environment default",
                               "response_saved": str(args.output), "patch_present": checked["patch_present"],
                               "patch_validation": checked.get("patch_validation")}, indent=2))
