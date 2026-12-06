@@ -90,7 +90,7 @@ def inspect_patch(data):
             if current is None or old_path != current:
                 raise PatchRejected("old-file path does not match diff header")
         elif line.startswith("+++ "):
-            path = line[4:].split("\\t", 1)[0]
+            path = line[4:].split("\t", 1)[0]
             if not path.startswith("b/"):
                 raise PatchRejected("patch must modify existing files only")
             new_path = safe_source_path(path[2:])
