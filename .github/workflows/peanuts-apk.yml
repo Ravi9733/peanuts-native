@@ -30,8 +30,8 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install Android SDK and NDK
         run: |
-          SDKMANAGER="$(find "$HOME/Library/Android/sdk" -type f -name sdkmanager -print -quit)"
-          test -n "$SDKMANAGER"
+          SDKMANAGER="$(find "$HOME/Library/Android/sdk/cmdline-tools" -type f -path "*/bin/sdkmanager" -print | sort -V | tail -1)"
+          test -n "$SDKMANAGER" || { echo "Android command-line tools sdkmanager not found"; find "$HOME/Library/Android/sdk" -maxdepth 4 -type f -name sdkmanager -print; exit 1; }
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           echo "ANDROID_HOME=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
