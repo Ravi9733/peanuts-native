@@ -223,6 +223,55 @@ class AutoPortPackValidationTests(unittest.TestCase):
             self.assertTrue(result["static_valid"])
             self.assertEqual(result["missing_artifacts"], [])
 
+    def test_pack_manifest_validates_shader_library_header_and_stamp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "main.patched.bin").write_bytes(b"code")
+            (root / "main.android.key").write_text("rewrite-key", encoding="utf-8")
+            shader_dir = root / "shaders" / "v-abcdef012345"
+            shader_dir.mkdir(parents=True)
+            title_id = "0100DBF01000A000"
+            inputs = "0123456789ab"
+            header = bytearray(72)
+            header[40:56] = title_id.encode("ascii")
+            header[56:72] = inputs.encode("ascii")
+            (shader_dir / "dmsh_vk.lib").write_bytes(header)
+            (shader_dir / "inputs.tsv").write_text(
+                "# stamp\ngame\t" + title_id + "\ninputs\t" + inputs + "\n",
+                encoding="utf-8"
+            )
+            (root / "pack.tsv").write_text(
+                "title_id\t" + title_id + "\ntarget\tandroid\nmodules\tmain\n"
+                "romfs\tbase/romfs\nshaders\tshaders/v-abcdef012345/dmsh_vk.lib\n",
+                encoding="utf-8"
+            )
+            result = autoport_validate.validate_pack(root)
+            self.assertTrue(result["static_valid"])
+            self.assertEqual(result["shader_library"]["inputs_stamp"], inputs)
+
+    def test_pack_manifest_rejects_shader_library_from_other_game(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "main.patched.bin").write_bytes(b"code")
+            (root / "main.android.key").write_text("rewrite-key", encoding="utf-8")
+            shader_dir = root / "shaders" / "v-abcdef012345"
+            shader_dir.mkdir(parents=True)
+            header = bytearray(72)
+            header[40:56] = b"0100123400000000"
+            header[56:72] = b"0123456789ab"
+            (shader_dir / "dmsh_vk.lib").write_bytes(header)
+            (shader_dir / "inputs.tsv").write_text(
+                "game\t0100123400000000\ninputs\t0123456789ab\n",
+                encoding="utf-8"
+            )
+            (root / "pack.tsv").write_text(
+                "title_id\t0100DBF01000A000\ntarget\tandroid\nmodules\tmain\n"
+                "shaders\tshaders/v-abcdef012345/dmsh_vk.lib\n",
+                encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                autoport_validate.validate_pack(root)
+
     def test_pack_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
