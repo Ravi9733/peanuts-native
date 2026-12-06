@@ -117,7 +117,7 @@ The diagnosis module provides deterministic triage. `scripts/autoport_ai.py` can
 - The request contains deterministic diagnosis, bounded relevant Python source excerpts, a redacted log excerpt, and a strict response contract. It does not send data to an AI provider.
 - After an external planner returns JSON, validate it: `python3 scripts/autoport_ai.py validate-response repair-response.json --classification vulkan_device_lost`.
 - The response validator accepts only the expected diagnosis and a unified diff that passes `autoport_repair.py` path/type/size guards. It rejects game profiles, binaries, keys, firmware, shaders, cache data, shell commands as patch content, and out-of-scope files.
-- A validated patch is not yet applied. Applying still requires a clean disposable `autoport-repair/*` worktree and the existing compile/unit-test rollback gate.
+- A validated patch can be applied by `apply-response` or `repair-once` only in a clean disposable `autoport-repair/*` worktree and must pass the existing compile/unit-test rollback gate.
 - The one-shot `repair-once` command now prepares a sanitized request, calls the configured provider, validates its patch, and attempts an isolated worktree apply. It does not automatically rebuild a game; a successful code patch still needs a separately requested pack/build and validation.
 
 
@@ -132,7 +132,7 @@ The diagnosis module provides deterministic triage. `scripts/autoport_ai.py` can
 
 ## Explicit OpenAI Responses API integration
 
-- Set `OPENAI_API_KEY` in the local shell/secret manager (never commit it). Optional model override: `AUTOPORT_AI_MODEL`; default is `gpt-6.2-astra`.
+- Set both `OPENAI_API_KEY` and `AUTOPORT_AI_MODEL` in the local shell/secret manager (never commit either). Choose a model ID enabled for the API project; the tool deliberately has no guessed default.
 - Prepare the sanitized request locally: `python3 scripts/autoport_ai.py prepare /path/to/build.log --stage android_pack --output repair-request.json`.
 - External transmission is opt-in and requires the explicit flag: `python3 scripts/autoport_ai.py plan repair-request.json --consent-send --output repair-response.json`.
 - The provider adapter uses the OpenAI Responses API, requests JSON output, sets `store=false`, enforces response-size/time limits, and validates the returned classification and patch before saving it.
