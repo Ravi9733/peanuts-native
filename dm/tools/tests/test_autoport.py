@@ -458,7 +458,7 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             scripts = worktree / "scripts"
             scripts.mkdir(parents=True)
             (scripts / "autoport.py").write_text(
-                "import sys\\nprint('AUTO_PORT_REBUILD', *sys.argv[1:])\\n",
+                "import sys\nprint('AUTO_PORT_REBUILD', *sys.argv[1:])\n",
                 encoding="utf-8",
             )
             game = root / "game"
