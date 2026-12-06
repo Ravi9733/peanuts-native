@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Prepare bounded, privacy-filtered context for an external AI repair planner.
+"""Consent-gated AI repair planning with bounded context and isolated patch testing.
 
-This module does not call a model, execute generated commands, or apply patches.
-It builds a request artifact and validates a model's proposed unified diff with
-the same strict guard used by autoport_repair.py.
+Provider calls are opt-in. Model output is treated as untrusted data and may only
+be applied as a guarded unified diff in a disposable repair worktree.
 """
 import argparse
 import json
