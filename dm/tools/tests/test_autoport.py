@@ -16,6 +16,14 @@ REPAIR_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_repa
 REPAIR_SPEC = importlib.util.spec_from_file_location("autoport_repair", REPAIR_SCRIPT)
 autoport_repair = importlib.util.module_from_spec(REPAIR_SPEC)
 REPAIR_SPEC.loader.exec_module(autoport_repair)
+COMPAT_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_compat.py"
+COMPAT_SPEC = importlib.util.spec_from_file_location("autoport_compat", COMPAT_SCRIPT)
+autoport_compat = importlib.util.module_from_spec(COMPAT_SPEC)
+COMPAT_SPEC.loader.exec_module(autoport_compat)
+VALIDATE_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "autoport_validate.py"
+VALIDATE_SPEC = importlib.util.spec_from_file_location("autoport_validate", VALIDATE_SCRIPT)
+autoport_validate = importlib.util.module_from_spec(VALIDATE_SPEC)
+VALIDATE_SPEC.loader.exec_module(autoport_validate)
 
 
 class AutoPortInputTests(unittest.TestCase):
@@ -127,6 +135,66 @@ index 1111111..2222222 100644
             autoport_repair.inspect_patch(
                 "diff --git a/scripts/config.json b/scripts/config.json\n"
             )
+
+
+class AutoPortCompatibilityTests(unittest.TestCase):
+    def test_fingerprint_hashes_only_known_executable_modules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "main").write_bytes(b"main-binary")
+            (root / "sdk").write_bytes(b"sdk-binary")
+            (root / "romfs-file").write_bytes(b"ignored")
+            fp = autoport_compat.fingerprint(root, "0100DBF01000A000")
+            self.assertEqual(fp["module_set"], ["main", "sdk"])
+            self.assertEqual(len(fp["modules"]["main"]), 64)
+            self.assertNotIn("romfs-file", fp["modules"])
+
+    def test_exact_build_match_is_distinct_from_title_only_match(self):
+        modules = {"main": "a" * 64}
+        db = {"schema": 1, "records": [
+            {"title_id": "0100DBF01000A000", "modules": modules, "validation": "static"}
+        ]}
+        exact = autoport_compat.match_fingerprint(
+            {"title_id": "0100DBF01000A000", "modules": modules}, db
+        )
+        self.assertEqual(exact["match"], "exact")
+        different = autoport_compat.match_fingerprint(
+            {"title_id": "0100DBF01000A000", "modules": {"main": "b" * 64}}, db
+        )
+        self.assertEqual(different["match"], "same_title_different_build")
+        self.assertEqual(different["confidence"], "low")
+
+    def test_compatibility_record_requires_validated_level_and_hash(self):
+        with self.assertRaises(ValueError):
+            autoport_compat.validate_record({
+                "title_id": "0100DBF01000A000", "modules": {"main": "not-a-hash"},
+                "validation": "gameplay"
+            })
+
+class AutoPortPackValidationTests(unittest.TestCase):
+    def test_pack_manifest_missing_artifacts_is_not_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pack.tsv").write_text(
+                "title_id\\t0100DBF01000A000\\n"
+                "target\\tandroid\\nmodules\\tmain\\nromfs\\tromfs\\n",
+                encoding="utf-8"
+            )
+            result = autoport_validate.validate_pack(root)
+            self.assertFalse(result["static_valid"])
+            self.assertIn("main.patched.bin", result["missing_artifacts"])
+            self.assertFalse(result["device_launch_tested"])
+
+    def test_pack_manifest_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pack.tsv").write_text(
+                "title_id\\t0100DBF01000A000\\ntarget\\tandroid\\n"
+                "modules\\tmain\\nromfs\\t../outside\\n",
+                encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                autoport_validate.validate_pack(root)
 
 
 if __name__ == "__main__":
