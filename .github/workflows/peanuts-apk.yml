@@ -37,8 +37,8 @@ jobs:
           echo "ANDROID_HOME=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$HOME/Library/Android/sdk/ndk/28.2.13676358" >> "$GITHUB_ENV"
-      - name: Build the on-device packer for arm64 Android
-        run: zsh android/ondevice/build.sh "$RUNNER_TEMP/nxnative-packer" all
+      - name: Build the complete on-device packer and Peanuts native extensions for arm64 Android
+        run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/nxnative-packer" all
       - name: Build the Peanuts Native debug APK
         working-directory: android/app
         run: |
