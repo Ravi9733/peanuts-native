@@ -152,9 +152,20 @@ python3 scripts/autoport_ai.py repair-once /path/to/android_pack.log \
   --response-output repair-response.json
 ```
 
-It performs at most one provider request and one guarded isolated patch attempt. It never executes model-supplied shell commands and never launches a rebuild automatically. If the model returns an empty patch, the diagnostic and response artifacts remain available for review.
+It performs at most one provider request and one guarded isolated patch attempt. It never executes model-supplied shell commands. To explicitly rebuild after a patch passes tests, add `--rebuild-game "/path/to/extracted/game"` (optional `--rebuild-jobs N`, `--rebuild-no-shaders`, or `--rebuild-code-only`). The rebuild runs the real `autoport.py` from the repair worktree and its full-pack path automatically runs static pack validation. The rebuild is not a device launch or gameplay test. If the model returns an empty patch, the diagnostic and response artifacts remain available for review.
 
 
 ## Automatic pack validation
 
 A successful full `autoport.py --android-pack` run now invokes `autoport_validate.py` against the packer's documented default output, `<game folder>/../<title ID>-work/android-pack`. The final job state is `validated` only when both packing and static validation succeed. `--code-only` deliberately stops at `code_prepared` because it does not create a complete pack. Static validation still does not equal a device launch or gameplay test.
+
+
+Example: one AI repair proposal followed by an explicitly requested rebuild of the same extracted dump:
+
+```sh
+python3 scripts/autoport_ai.py repair-once /path/to/android_pack.log \
+  --stage android_pack --root /path/to/clean/peanuts-native \
+  --consent-send --rebuild-game "/path/to/extracted/game"
+```
+
+The rebuilt pack is written to the packer's normal per-title work folder. The isolated repair branch and logs are retained for inspection; nothing is committed or pushed automatically.
