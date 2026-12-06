@@ -83,17 +83,19 @@ def inspect_patch(data):
             files.append(left)
             current = left
         elif line.startswith("--- "):
-            path = line[4:].split("\t", 1)[0]
-            if path.startswith("a/"):
-                safe_source_path(path[2:])
-            else:
+            path = line[4:].split("\\t", 1)[0]
+            if not path.startswith("a/"):
                 raise PatchRejected("patch must modify existing files only")
+            old_path = safe_source_path(path[2:])
+            if current is None or old_path != current:
+                raise PatchRejected("old-file path does not match diff header")
         elif line.startswith("+++ "):
-            path = line[4:].split("\t", 1)[0]
-            if path.startswith("b/"):
-                safe_source_path(path[2:])
-            else:
+            path = line[4:].split("\\t", 1)[0]
+            if not path.startswith("b/"):
                 raise PatchRejected("patch must modify existing files only")
+            new_path = safe_source_path(path[2:])
+            if current is None or new_path != current:
+                raise PatchRejected("new-file path does not match diff header")
         elif line.startswith(("+", "-")) and not line.startswith(("+++", "---")):
             changed += 1
     if not files:
