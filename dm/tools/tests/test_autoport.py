@@ -45,6 +45,70 @@ class AutoPortInputTests(unittest.TestCase):
             expected = Path(tmp) / "0100DBF01000A000-work" / "android-pack"
             self.assertEqual(autoport.default_pack_path(game, "0100DBF01000A000"), expected)
 
+    def test_identity_only_placeholder_is_not_build_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "01009E701356A000"
+            profile.mkdir()
+            (profile / "game.tsv").write_text(
+                "# Provisional identity-only profile\ntitle_id\t01009E701356A000\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(autoport.inspect_profile(profile)["state"], "identity_only")
+
+    def test_generated_profile_requires_build_and_modules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "01009E701356A000"
+            profile.mkdir()
+            (profile / "game.tsv").write_text(
+                "title_id\t01009E701356A000\nprogram_id\t01009E701356A000\n",
+                encoding="utf-8",
+            )
+            info = autoport.inspect_profile(profile)
+            self.assertEqual(info["state"], "incomplete")
+            self.assertEqual(info["missing_keys"], ["build", "modules"])
+
+    def test_generated_profile_replaces_only_identity_placeholder_and_keeps_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            profile = root / "01009E701356A000"
+            profile.mkdir()
+            (profile / "game.tsv").write_text(
+                "# Provisional identity-only profile\ntitle_id\t01009E701356A000\n",
+                encoding="utf-8",
+            )
+            candidate = root / "candidate"
+            candidate.mkdir()
+            (candidate / "game.tsv").write_text(
+                "title_id\t01009E701356A000\nprogram_id\t01009E701356A000\n"
+                "build\t1.0\t1.0\tmain=abc\nmodules\tmain\n",
+                encoding="utf-8",
+            )
+            backup = autoport.install_generated_profile(
+                candidate, profile, "identity_only", root / "work"
+            )
+            self.assertEqual(autoport.inspect_profile(profile)["state"], "ready")
+            self.assertTrue(Path(backup).is_dir())
+            self.assertIn("Provisional identity-only profile", (Path(backup) / "game.tsv").read_text())
+
+    def test_generated_profile_never_overwrites_hand_maintained_incomplete_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            profile = root / "01009E701356A000"
+            profile.mkdir()
+            (profile / "game.tsv").write_text("title_id\t01009E701356A000\n", encoding="utf-8")
+            candidate = root / "candidate"
+            candidate.mkdir()
+            (candidate / "game.tsv").write_text(
+                "title_id\t01009E701356A000\nprogram_id\t01009E701356A000\n"
+                "build\t1.0\t1.0\tmain=abc\nmodules\tmain\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(RuntimeError):
+                autoport.install_generated_profile(
+                    candidate, profile, "incomplete", root / "work"
+                )
+            self.assertEqual((profile / "game.tsv").read_text(), "title_id\t01009E701356A000\n")
+
     def test_title_id_is_inferred_from_dump_folder(self):
         self.assertEqual(
             autoport.title_id_from_path(Path("/games/Test [0100DBF01000A000]")),
