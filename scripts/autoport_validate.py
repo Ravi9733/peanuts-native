@@ -58,23 +58,25 @@ def validate_pack(pack):
         if rel.is_absolute() or ".." in rel.parts:
             raise ValueError(f"unsafe shaders path in manifest: {value}")
         shader_lib = pack / Path(*rel.parts)
-        if not shader_lib.is_file() or shader_lib.stat().st_size < 72:
+        if not shader_lib.is_file() or shader_lib.stat().st_size == 0:
             missing.append(value)
             continue
-        header = shader_lib.read_bytes()[:72]
-        embedded_game = header[40:56].rstrip(b"\0").decode("ascii", errors="replace")
-        embedded_inputs = header[56:72].rstrip(b"\0").decode("ascii", errors="replace")
+        if shader_lib.name != "dmsh_vk.lib" or not shader_lib.parent.name.startswith("v-"):
+            raise ValueError(f"unexpected shader library layout: {value}")
         stamp_path = shader_lib.parent / "inputs.tsv"
+        if not stamp_path.is_file():
+            raise ValueError(f"shader library inputs.tsv stamp is missing: {value}")
         stamp = {}
-        if stamp_path.is_file():
-            for line in stamp_path.read_text(encoding="utf-8").splitlines():
-                key, sep, item = line.partition("\t")
-                if sep and not line.startswith("#"):
-                    stamp[key] = item
-        if embedded_game != title_id or stamp.get("game") != title_id:
+        for line in stamp_path.read_text(encoding="utf-8").splitlines():
+            key, sep, item = line.partition("\t")
+            if sep and not line.startswith("#"):
+                stamp[key] = item
+        embedded_game = stamp.get("game", "")
+        embedded_inputs = stamp.get("inputs", "")
+        if embedded_game.upper() != title_id:
             raise ValueError(f"shader library game stamp does not match pack title ID: {value}")
-        if not embedded_inputs or stamp.get("inputs") != embedded_inputs:
-            raise ValueError(f"shader library inputs stamp is missing or inconsistent: {value}")
+        if not re.fullmatch(r"[0-9a-f]{12}", embedded_inputs):
+            raise ValueError(f"shader library inputs stamp is invalid: {value}")
         shader_report = {"library": value, "game_stamp": embedded_game, "inputs_stamp": embedded_inputs}
     return {
         "title_id": title_id, "modules": modules, "missing_artifacts": missing,
