@@ -29,6 +29,6 @@ jobs:
       - name: Check patch whitespace
         run: git diff --check
       - name: Compile AutoPort entry point
-        run: python -m py_compile scripts/autoport.py scripts/autoport_diagnose.py scripts/autoport_repair.py scripts/autoport_compat.py scripts/autoport_validate.py scripts/autoport_profiles.py
+        run: python -m py_compile scripts/autoport.py scripts/autoport_diagnose.py scripts/autoport_repair.py scripts/autoport_compat.py scripts/autoport_validate.py scripts/autoport_profiles.py scripts/autoport_ai.py
       - name: Run AutoPort input tests
         run: python -m unittest dm/tools/tests/test_autoport.py -v
