@@ -400,19 +400,19 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.name", "AutoPort Test"], check=True)
             (root / "scripts").mkdir()
-            (root / "scripts" / "sample.py").write_text("VALUE = 1\\n", encoding="utf-8")
+            (root / "scripts" / "sample.py").write_text("VALUE = 1\n", encoding="utf-8")
             tests_dir = root / "dm" / "tools" / "tests"
             tests_dir.mkdir(parents=True)
             (tests_dir / "test_autoport.py").write_text(
-                "import unittest\\nclass Smoke(unittest.TestCase):\\n def test_ok(self): self.assertTrue(True)\\n",
+                "import unittest\nclass Smoke(unittest.TestCase):\n def test_ok(self): self.assertTrue(True)\n",
                 encoding="utf-8"
             )
             subprocess.run(["git", "-C", str(root), "add", "."], check=True)
             subprocess.run(["git", "-C", str(root), "commit", "-m", "fixture"], check=True, capture_output=True)
             patch = (
-                "diff --git a/scripts/sample.py b/scripts/sample.py\\n"
-                "--- a/scripts/sample.py\\n+++ b/scripts/sample.py\\n"
-                "@@ -1 +1 @@\\n-VALUE = 1\\n+VALUE = 2\\n"
+                "diff --git a/scripts/sample.py b/scripts/sample.py\n"
+                "--- a/scripts/sample.py\n+++ b/scripts/sample.py\n"
+                "@@ -1 +1 @@\n-VALUE = 1\n+VALUE = 2\n"
             )
             response = {
                 "schema": 1, "classification": "compiler_failure",
@@ -423,7 +423,7 @@ class AutoPortAIPlannerTests(unittest.TestCase):
             )
             self.assertTrue(result["applied"])
             self.assertTrue(result["source_checkout_unchanged"])
-            self.assertEqual((root / "scripts" / "sample.py").read_text(), "VALUE = 1\\n")
+            self.assertEqual((root / "scripts" / "sample.py").read_text(), "VALUE = 1\n")
             self.assertTrue((Path(result["worktree"]) / "scripts" / "sample.py").read_text().startswith("VALUE = 2"))
             subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", result["worktree"]], check=True)
 
