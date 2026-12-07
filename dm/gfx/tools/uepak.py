@@ -347,7 +347,10 @@ def archive(b, what='shader code archive') -> dict:
             shaders.append(r.take('<QIIB'))
         return dict(version=1, maps=[], shaders=shaders, indices=[], code=r.o)
     if version != ARCHIVE_VERSION:
-        raise ValueError(f'unsupported shader code archive version {version}')
+        raise ValueError(
+            f'{what}: unsupported shader code archive version {version} '
+            f'({version:#010x}), size={len(b):,}, header={b[:64].hex()}'
+        )
     nmap = r.take('<I'); r.raw(20 * nmap); nsh = r.take('<I'); r.raw(20 * nsh)
     maps = [r.take('<IIII')[:2] for _ in range(r.take('<I'))]
     shaders = [r.take('<QIIB') for _ in range(r.take('<I'))]
