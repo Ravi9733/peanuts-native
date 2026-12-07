@@ -160,7 +160,7 @@ class R:
         if n < 0: return self.raw(-2 * n).decode('utf-16-le')[:-1]
         return self.raw(n)[:-1].decode('utf-8', 'replace') if n else ''
 
-LEGACY = (4, 8)   # legacy pak versions read (the per-file index); 11 has the encoded one. Version 8 (DRAGON BALL Z: KAKAROT, UE 4.2x) keeps version 4's index with the FPakEntry
+LEGACY = (3, 4, 8)   # legacy pak versions read (the per-file index); 11 has the encoded one. Version 8 (DRAGON BALL Z: KAKAROT, UE 4.2x) keeps version 4's index with the FPakEntry
 #   compression method as an index (from 1) into the footer's method names, and version 11's footer: key GUID, encrypted flag, magic 0xcc from the end, five 32-byte names after the SHA-1
 LEGACY_METHODS = {1: 'Zlib', 2: 'Gzip', 3: 'LZ5', 4: 'Custom'}   # compression flags of a legacy pak (3: DRAGON QUEST XI S's engine, see the header)
 
@@ -168,7 +168,7 @@ def magic_back(f):
     """(how far from the end the footer's magic is, the pak version): a legacy footer is the last 0x2d bytes (magic 0x2c from the end); version 11's magic is 0xc8 from the end in
     Octopath Traveler 0 (UE5) and 0xcc in Unreal Engine 4.27 (DRAGON QUEST VII Reimagined: five whole 32-byte compression method names after the SHA-1)"""
     size = f.seek(0, 2)
-    for back, foot in ((0x2c, 0x2d), (0xc8, 0xc8 + 21), (0xcc, 0xcc + 21)):
+    for back, foot in ((0x2c, 0x2d), (0xc8, 0xc8 + 21), (0xcc, 0xcc + 21), (0xac, 0xac + 21)):
         if size < foot: continue   # shorter than this footer
         f.seek(-back, 2); m, ver = struct.unpack('<II', f.read(8))
         if m == PAK_MAGIC: return back, ver
@@ -180,8 +180,11 @@ def pak_version(f):
 def footer(f):
     """(encrypted index, index offset, index size, compression method names by number from 1, version); ValueError when the index does not lie inside the file"""
     back, ver = magic_back(f)
-    if ver in (4, 11) and (ver == 4) != (back == 0x2c) or ver == 8 and back == 0x2c: raise ValueError(f'a version {ver} pak footer with its magic {back:#x} bytes from the end, where that version has none')
-    if ver == 4:
+    if ver in (3, 4, 11) and (ver in (3, 4)) != (back == 0x2c) or ver == 8 and back == 0x2c: raise ValueError(f'a version {ver} pak footer with its magic {back:#x} bytes from the end, where that version has none')
+    if ver == 3:
+        f.seek(-0x2c, 2); ft = f.read(0x2c); ioff, isz = struct.unpack_from('<QQ', ft, 8)
+        enc, methods = 0, [LEGACY_METHODS.get(i, f'flags {i}') for i in range(1, 8)]
+    elif ver == 4:
         f.seek(-0x2d, 2); ft = f.read(0x2d); ioff, isz = struct.unpack_from('<QQ', ft, 9)
         enc, methods = ft[0], [LEGACY_METHODS.get(i, f'flags {i}') for i in range(1, 8)]
     elif ver not in (8, 11): raise ValueError(f'pak version {ver}, only {", ".join(map(str, LEGACY))} and 11 are read')
@@ -266,9 +269,13 @@ class Pak:
         if self.version in LEGACY:   # one FPakEntry per file, kept as parsed
             self.files = {}
             for _ in range(self.count):
-                name = r.fstr(); off, size, raw, meth = r.take('<qqqi'); r.raw(20)
+                name = r.fstr()
+                off, size, raw = r.take('<qqq')
+                meth = r.take('<B' if self.version >= 8 else '<i')
+                r.raw(20)
                 blocks = [r.take('<qq') for _ in range(r.take('<i'))] if meth else []
-                e, bsz = r.take('<BI'); head = 53 + (4 + 16 * len(blocks) if meth else 0)
+                e, bsz = r.take('<BI')
+                head = (50 if self.version >= 8 else 53) + (4 + 16 * len(blocks) if meth else 0)
                 if self.version < 5: blocks = [(s - off, t - s) for s, t in blocks]
                 else: blocks = [(s, t - s) for s, t in blocks]
                 self.files[name] = dict(off=off, raw=raw, size=size, method=(LEGACY_METHODS.get(meth, f'flags {meth}') if self.version < 8 else self.methods[meth - 1] if 0 < meth <= len(self.methods) else f'method {meth}') if meth else '', encrypted=e, block_size=bsz, blocks=blocks or [(head, size)])
@@ -331,26 +338,43 @@ def zlib_block(b, k):
 def archive(b, what='shader code archive') -> dict:
     """A shader code archive's tables: {'maps': [(first index, count)], 'shaders': [(offset, size, raw size, frequency)], 'indices': [...], 'code': start of the code}; what names it in errors"""
     r = R(b, what=what)
-    if r.take('<I') != ARCHIVE_VERSION: raise ValueError('not a version 2 shader code archive')
+    version = r.take('<I')
+    if version == 1:
+        n = r.take('<I')
+        shaders = []
+        for _ in range(n):
+            r.raw(20)  # legacy shader hash
+            shaders.append(r.take('<QIIB'))
+        return dict(version=1, maps=[], shaders=shaders, indices=[], code=r.o)
+    if version != ARCHIVE_VERSION:
+        raise ValueError(f'unsupported shader code archive version {version}')
     nmap = r.take('<I'); r.raw(20 * nmap); nsh = r.take('<I'); r.raw(20 * nsh)
     maps = [r.take('<IIII')[:2] for _ in range(r.take('<I'))]
     shaders = [r.take('<QIIB') for _ in range(r.take('<I'))]
     r.raw(16 * r.take('<I'))
     indices = list(r.array('I', r.take('<I')))
-    return dict(maps=maps, shaders=shaders, indices=indices, code=r.o)
+    return dict(version=version, maps=maps, shaders=shaders, indices=indices, code=r.o)
 
 # PEANUTS begin: a decoded Unreal archive can exceed 1.5 GB. Write its header and shaders directly to the working file.
 def write_decoded_archive(out, b, a, raws):
     """Keep the archive tables and serialize shader records in entry order with their uncompressed offsets and sizes."""
-    r = R(b, what='shader code archive'); r.take('<I')
-    for elem in (20, 20, 16): r.raw(elem * r.take('<I'))
-    ents_at = r.o + 4
-    out.write(b[:ents_at])
     entries = bytearray(); off = 0
     for _, _, raw, fr in a['shaders']:
         entries.extend(struct.pack('<QIIB', off, raw, raw, fr)); off += raw
-    out.write(entries)
-    out.write(b[ents_at + len(entries):a['code']])
+
+    if a.get('version') == 1:
+        # Normalize the legacy hash + shader-entry table to a V2 archive.
+        out.write(struct.pack('<5I', ARCHIVE_VERSION, 0, 0, 0, len(a['shaders'])))
+        out.write(entries)
+        out.write(struct.pack('<II', 0, 0))  # preload entries, shader indices
+    else:
+        r = R(b, what='shader code archive'); r.take('<I')
+        for elem in (20, 20, 16): r.raw(elem * r.take('<I'))
+        ents_at = r.o + 4
+        out.write(b[:ents_at])
+        out.write(entries)
+        out.write(b[ents_at + len(entries):a['code']])
+
     for (_, _, raw, _), d in zip(a['shaders'], raws):
         if len(d) != raw: raise ValueError(f'decoded shader of {len(d)} bytes, the archive says {raw}')
         out.write(d)
@@ -567,7 +591,8 @@ def inline_shaders(path, key=None):
     # PEANUTS: Movie-only and empty paks can have no shader payload.
     with open(path, 'rb') as f:
         enc, ioff, isz, _, ver = footer(f)
-        if ver in LEGACY: return True
+        if ver in LEGACY:
+            return not any(n.endswith('.ushaderbytecode') for n in Pak(path, key).files)
         if enc and not key: return False
         def at(off, n):   # the index and the full directory index are encrypted alike (Pak.read_at)
             b = read_range(f, off, (n + 15) & ~15 if enc else n, path)
@@ -622,17 +647,29 @@ def job(romfs, main_nso, work, decode=None):
         for path in sorted(x for x in p.files if x.endswith('.ushaderbytecode')):
             b = p.read(path); a = archive(b, f'{pak}: {path}'); name = os.path.basename(path)
             comp = [i for i, (_, size, raw, _) in enumerate(a['shaders']) if size != raw]
-            # PEANUTS begin: the work file is private until finish succeeds. On an Oodle block, replace the partial LZ4 attempt with the original archive.
             target = os.path.join(work, 'archives', name)
-            how = 'Oodle' if comp else ''
-            if comp:
-                try:
-                    with open(target, 'wb') as f: write_decoded_archive(f, b, a, lz4_records(b, a))
-                    comp, how = [], 'LZ4'
-                except NotLz4: pass
-            if how != 'LZ4':
-                with open(target, 'wb') as f: f.write(b)
-            # PEANUTS end
+            if a.get('version') == 1:
+                # DAH legacy V1 shader records are Zlib-compressed.
+                raws = []
+                for i, (off, size, raw, _) in enumerate(a['shaders']):
+                    c = b[a['code'] + off:a['code'] + off + size]
+                    d = zlib_block(c, raw)
+                    if len(d) != raw:
+                        raise ValueError(f'{path}: V1 shader {i} decoded to {len(d)}, expected {raw}')
+                    raws.append(d)
+                with open(target, 'wb') as f:
+                    write_decoded_archive(f, b, a, raws)
+                comp, how = [], 'Zlib, decoded'
+            else:
+                # Existing V2 LZ4/Oodle handling.
+                how = 'Oodle' if comp else ''
+                if comp:
+                    try:
+                        with open(target, 'wb') as f: write_decoded_archive(f, b, a, lz4_records(b, a))
+                        comp, how = [], 'LZ4'
+                    except NotLz4: pass
+                if how != 'LZ4':
+                    with open(target, 'wb') as f: f.write(b)
             for i in comp:
                 off, size, raw, _ = a['shaders'][i]; recs.append((name, i, b[a['code'] + off:a['code'] + off + size], raw))
             listing.append(dict(name=name, pak=os.path.relpath(pak, romfs), path=path, shaders=len(a['shaders']), compressed=len(comp), compression=how))
@@ -658,7 +695,7 @@ def finish(work, out):
         # PEANUTS begin: the job already wrote decoded LZ4 and IoStore archives in the final layout.
         source = os.path.join(work, 'archives', x['name'])
         tmp = os.path.join(out, x['name'] + '.partial')
-        if x.get('compression') in ('LZ4', 'IoStore, decoded'):
+        if x.get('compression') in ('LZ4', 'IoStore, decoded', 'Zlib, decoded'):
             import shutil
             shutil.copyfile(source, tmp)
         else:
