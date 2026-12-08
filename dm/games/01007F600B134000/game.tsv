@@ -1,0 +1,16 @@
+# Assassin's Creed III Remastered
+title_id	01007F600B134000
+program_id	01007F600B134000
+name	Assassin's Creed III Remastered
+build	0	1.0.0	main=43ddf3aed0e7e500f8e1762b6846b1b7	sdk=26ffb122262ca25e4c016c0af2f92a29	rtld=6574c7e3a1069ff7c8f9a2523cd3566b
+package	v0
+shader_versions	v0
+modules	main subsdk1 sdk
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x0
+romfs_marker	DataNX.forge
+shader_groups	/=game
+shader_note	Assassin's Creed III Remastered Switch NVN shaders
