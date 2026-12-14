@@ -1724,6 +1724,83 @@ def zip_shaders(path, rel, names, out):
                 if len(out) == n and d[:4] != b'MSHD' and b'\\x91\\x68\\x86\\x19' in d:
                     out += glslc_shaders(d, label, need=False)
 
+def sdc_shaders(d, label):
+    """Swarm's Switch SDC shader cache (World War Z): grouped zlib blocks, then length-delimited records.
+    Each record may contain one or more GLSLC control/code pairs. Validate every pair with the same
+    stage and consistency checks as the other native shader readers; ignore non-shader CTL markers."""
+    if len(d) < 16: red(f'{label}: SDC header is truncated')
+    ng, total, bulk, sanity = struct.unpack_from('<4I', d)
+    if not 0 < ng <= 100000 or total > 10000000: red(f'{label}: implausible SDC header')
+    p, counted, groups = 16, 0, []
+    for gi in range(ng):
+        if p + 8 > len(d): red(f'{label}: group {gi} header is truncated')
+        packed, count = struct.unpack_from('<2I', d, p); p += 8
+        if count > total or counted + count > total: red(f'{label}: group {gi} entry count is invalid')
+        rows = []
+        for ei in range(count):
+            if p + 12 > len(d): red(f'{label}: group {gi} entry {ei} header is truncated')
+            key, size, n = struct.unpack_from('<3I', d, p); p += 12
+            if n > len(d) - p: red(f'{label}: group {gi} entry {ei} name is out of bounds')
+            name = d[p:p+n].decode('utf-8', 'replace'); p += n
+            rows.append((key, size, name))
+        groups.append((packed, rows)); counted += count
+    if counted != total or sum(x[0] for x in groups) != bulk or p + bulk != len(d):
+        red(f'{label}: SDC table totals or payload length do not match')
+    out, cursor = [], p
+    for gi, (packed, rows) in enumerate(groups):
+        try: block = zlib.decompress(d[cursor:cursor+packed])
+        except zlib.error as e: red(f'{label}: group {gi} zlib block is invalid: {e}')
+        cursor += packed
+        off = 0
+        for ri, (key, size, name) in enumerate(rows):
+            if size > len(block) - off: red(f'{label}: group {gi} record {ri} is out of bounds')
+            record = block[off:off+size]; off += size
+            pos = 0
+            while True:
+                at = record.find(CTL_MAGIC, pos)
+                if at < 0: break
+                pos = at + 4
+                if at + 0x708 > len(record): continue
+                nctl = struct.unpack_from('<I', record, at + 0x20)[0]
+                ncode = struct.unpack_from('<I', record, at + 0x704)[0]
+                if nctl < 0x760 or nctl & 3 or not ncode or at + nctl + ncode > len(record): continue
+                ctl, code = record[at:at+nctl], record[at+nctl:at+nctl+ncode]
+                st = glslc_stage(ctl, code)
+                if not st or check(label, st, ctl, code): continue
+                out.append((f'{label}#SDC{gi}:{key:08x}:{ri}', st, bytes(ctl), bytes(code)))
+        if off != len(block): red(f'{label}: group {gi} decoded size does not match its record table')
+    return out
+
+def zip_shaders(path, rel, names, out):
+    """A range of zip members (zip_jobs), including World War Z's Swarm SDC shader caches."""
+    import zipfile
+    with open(path, 'rb') as source, zipfile.ZipFile(source) as z:
+        # WWZ's .pct members are texture payloads, not shader containers. Some use
+        # the game's own chunked LZ4 encoding while the ZIP directory marks them stored;
+        # do not feed them to the unrelated Star Fox Viper decoder or scan their pixels.
+        is_wwz_pak = '/preload/paks/' in ('/' + rel.lower())
+        for nm in names:
+            if is_wwz_pak and nm.lower().endswith('.pct'): continue
+            info = z.getinfo(nm)
+            is_wwz_sdc = nm.lower().endswith('.sdc') and 'shaders_cache' in nm.lower() and 'nx64' in nm.lower()
+            if is_wwz_sdc and info.compress_type == 0:
+                z.fp.seek(info.header_offset); h = z.fp.read(30)
+                if len(h) != 30 or h[:4] != ZIP: red(f'/{rel}/{nm}: invalid local ZIP header')
+                nlen, xlen = struct.unpack_from('<HH', h, 26)
+                z.fp.seek(info.header_offset + 30 + nlen + xlen)
+                # WWZ stored SDC entries can report a compressed size larger
+                # than their actual stored payload; read exactly the file size.
+                d = z.fp.read(info.file_size)
+                if len(d) != info.file_size: red(f'/{rel}/{nm}: truncated stored SDC member')
+            else: d = zip_member(z, nm)
+            label = f'/{rel}/{nm}'
+            if is_wwz_sdc: out.extend(sdc_shaders(d, label))
+            else:
+                n = len(out)
+                scan_blob(d, label, out)
+                if len(out) == n and d[:4] != b'MSHD' and b'\x91\x68\x86\x19' in d: out += glslc_shaders(d, label, need=False)
+
+
 def pgdat_members(d, label):
     """A PlatinumGames DAT archive: 'DAT\\0', u32 file count, then the offsets of five tables: file offsets (u32 each), extensions (4 bytes each), names (u32 name length, then one name of that
     length each), file lengths (u32 each), a name hash map. Members may be DAT archives again. → [(name, data)], or None when the tables do not fit the data (another game's file that only starts
