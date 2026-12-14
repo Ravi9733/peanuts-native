@@ -27,8 +27,8 @@ The provisional load order is `main subsdk0 sdk`. The NPDM declares 32 MB system
 4. Run the Android packer, build the shader library, and boot the game on Android. No APK or gameplay test is implied by this profile commit.
 
 
-## v0.2.1 migration work
+## v0.2.1 migration assessment
 
-The migration branch carries the World War Z Swarm SDC reader into the v0.2.1 shader-split pipeline. The ZIP reader recognizes the game's `.sdc` cache members under `shaders_cache/.../nx64`, validates the grouped zlib records, and filters `.pct` texture payloads from the game's preload PAKs. The original `world-war-z-android-support` branch remains unchanged.
+The v0.2.1 release uses a newer shader-scanning architecture. Its `shader_split.py` imports `shader_readers.py` and related reader modules that are not present in this older WWZ bring-up tree. Replacing the scanner file alone would therefore break the existing build path. The migration branch keeps the known WWZ SDC implementation and existing Android bring-up wiring intact while this dependency set is assessed; no partial upstream scanner replacement is left in place.
 
-This is parser integration only. The SDC layout still needs validation against the full supplied cache set, then a complete shader-map/pair comparison, packer run, and Android boot test. It is not yet a playable-build claim.
+The SDC parser in this branch remains provisional and still needs validation against the complete cache set, a full shader-map/pair comparison, a packer run, and an Android boot/render test. This branch is not yet a v0.2.1-compatible or playable WWZ build.
