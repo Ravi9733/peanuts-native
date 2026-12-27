@@ -17,8 +17,8 @@ permissions:
 
 jobs:
   android-apk:
-    name: Build native packer and DAH-enabled APK
-    runs-on: macos-15
+    name: Build native packer and DAH-enabled APK (Intel Mac runner)
+    runs-on: macos-15-intel
     timeout-minutes: 180
     steps:
       - name: Checkout branch
