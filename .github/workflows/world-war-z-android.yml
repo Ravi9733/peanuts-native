@@ -61,8 +61,8 @@ jobs:
       - name: Verify WWZ memory profile and SDK patch inputs
         run: |
           set -euxo pipefail
-          grep -F '0x280000000' dm/games/010099F013898000/game.tsv
-          grep -F '0x258000000' dm/games/010099F013898000/game.tsv
+          grep -F $'mem_reserve\t0x300000000' dm/games/010099F013898000/game.tsv
+          grep -F $'mem_alias\t0x2D8000000' dm/games/010099F013898000/game.tsv
           grep -F $'stdalloc_cap\t0xE0000000' dm/games/010099F013898000/game.tsv
           grep -F 'address region allocation failed' dm/host/hle_svc.c
           git rev-parse HEAD
@@ -90,7 +90,7 @@ jobs:
           file "$APK"
           unzip -l "$APK" | grep -q "libnximport.so"
           sha256sum "$APK"
-      - name: Upload World War Z APK
+      - name: Upload World War Z test APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: world-war-z-android-arm64-bring-up
