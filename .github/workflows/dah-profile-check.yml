@@ -1,0 +1,34 @@
+name: Destroy All Humans profile checks
+
+on:
+  push:
+    branches: [dah-on-peanuts-0.2.3]
+    paths:
+      - 'games/01009E701356A000/**'
+      - 'games/game.py'
+      - 'engine/peanuts/profile/**'
+      - 'scripts/check-profiles.sh'
+      - '.github/workflows/dah-profile-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Check package and build versions
+        run: sh scripts/check-profiles.sh 01009E701356A000
+      - name: Generate the per-title host profile
+        run: |
+          python3 games/game.py 01009E701356A000 header "$RUNNER_TEMP/game_profile.h"
+          python3 engine/peanuts/profile/gen_runtime_profile.py profile 01009E701356A000 "$RUNNER_TEMP/01009E701356A000.profile.bin"
+          test -s "$RUNNER_TEMP/01009E701356A000.profile.bin"
+      - name: Check runtime profile schema
+        run: python3 engine/peanuts/profile/gen_runtime_profile.py check-all
