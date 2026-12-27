@@ -70,7 +70,7 @@ jobs:
       - name: Build the on-device packer stage for ARM64
         shell: zsh {0}
         run: |
-          zsh android/ondevice/build.sh "$RUNNER_TEMP/wwz-packer" all
+          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/wwz-packer" all
           test -s "$RUNNER_TEMP/wwz-packer/stage/lib/libpython3.14.so"
           test -s "$RUNNER_TEMP/wwz-packer/stage/lib/libdmsh_xlate.so"
           test -s "$RUNNER_TEMP/wwz-packer/stage/lib/libSPIRV-Tools-shared.so"
