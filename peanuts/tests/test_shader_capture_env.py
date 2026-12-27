@@ -30,9 +30,9 @@ public class CaptureEnvTest {
   if(!normal.equals(player))throw new AssertionError("normal Play changed");
   List<String> capture=new ArrayList<>(player);environment(new Activity(true),capture);
   if(capture.stream().anyMatch(s->s.startsWith("DM_USERS=")||s.startsWith("DM_USER=")||s.startsWith("DM_KEYS=")))throw new AssertionError(capture);
-  for(String key:List.of("DM_SAVE=","DM_AUDIO=","PN_COMPANION=","DM_GLSLC_CAPTURE="))
+  for(String key:List.of("DM_SAVE=","DM_AUDIO=","PN_COMPANION=","DM_GLSLC_CAPTURE=","DM_NVN_SHDUMP="))
    if(capture.stream().filter(s->s.startsWith(key)).count()!=1)throw new AssertionError(capture);
-  if(!capture.containsAll(List.of("DM_SAVE=/isolated-save","DM_AUDIO=0","PN_COMPANION=off","DM_GLSLC_CAPTURE=/captured","DM_VK_DRIVER=/driver")))throw new AssertionError(capture);
+  if(!capture.containsAll(List.of("DM_SAVE=/isolated-save","DM_AUDIO=0","PN_COMPANION=off","DM_GLSLC_CAPTURE=/captured","DM_NVN_SHDUMP=/captured/nvn_shdump","DM_VK_DRIVER=/driver")))throw new AssertionError(capture);
   // a profile's capture_keys are the boot's only scripted input: the player's own DM_KEYS never is (issue #111)
   List<String> keyed=new ArrayList<>(player);environment(new Activity(true,"8:A*45/3"),keyed);
   if(keyed.stream().filter(s->s.startsWith("DM_KEYS=")).count()!=1||!keyed.contains("DM_KEYS=8:A*45/3"))throw new AssertionError(keyed);

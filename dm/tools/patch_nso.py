@@ -1571,8 +1571,12 @@ OBS_UE_MALLOC, OBS_REGION_ASK, OBS_REGION_GOT, OBS_REGION_FREE, OBS_STDALLOC_INI
 def region_gates():
     from nso_syms import defined
     sym = defined(IMG)
-    ask, free = sym.get('_ZN2nn2os6detail11VammManager21AllocateAddressRegionEPmm'), sym.get('_ZN2nn2os6detail11VammManager17FreeAddressRegionEm')
-    if not ask or not free: return [], None
+    ask_name = '_ZN2nn2os6detail11VammManager21AllocateAddressRegionEPmm'
+    free_name = '_ZN2nn2os6detail11VammManager17FreeAddressRegionEm'
+    ask, free = sym.get(ask_name), sym.get(free_name)
+    if not ask or not free:
+        missing = ', '.join(name for name, found in ((ask_name, ask), (free_name, free)) if not found)
+        return [], f'SDK dynamic symbols missing: {missing}; address-region observation gates unavailable'
     from nso_code import out_store
     try: got, reg = out_store(IMG, ask[0], ask[1], md)
     except ValueError as e: return [], str(e)

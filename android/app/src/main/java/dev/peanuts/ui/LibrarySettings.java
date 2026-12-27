@@ -332,6 +332,8 @@ public final class LibrarySettings {
         switch (request) {
             case REQ_FIRMWARE:
                 PeanutsPrefs.firmwareDir(a, p);
+                fontsState = null;
+                firmwareTried = null;
                 // The importer opens the folder by its path, which needs All files access. Without it the read failed here, the dialog below asked for the
                 // access, and nothing read the firmware again once it was given: the row stayed at "not added" (GitHub issue #42). The read now waits for it
                 if (Environment.isExternalStorageManager()) extractFonts(a, p, null);
@@ -451,16 +453,19 @@ public final class LibrarySettings {
             // The importer reads the firmware's files with the user's keys: loaded here when this process has not loaded them yet (GitHub issues #18, #22: "keys not
             // loaded" unless prod.keys had been picked in the same session), and a plain line when there are none
             if (!ImporterPort.ensureKeys(a)) {
-                if (deleteAfter != null) deleteAfter.delete();
-                UI.post(() -> { fontsState = "Firmware not added: add your prod.keys first (Keys, above). The firmware is read then; choose it again if it is not."; fontsLanded(a); });
+                // Keep a copied ZIP: choosing valid keys later retries the already selected firmware path.
+                UI.post(() -> { fontsState = "Firmware not added: add your prod.keys first (Keys, above). The selected firmware will be read after the keys are loaded."; fontsLanded(a); });
                 return;
             }
             int r = imp.firmwareFonts(source, out.getPath());
             String err = imp.lastError();
             if (r == 0) PeanutsPrefs.firmwareRead(a, FIRMWARE_READ);   // read whole: what this firmware lacks is not looked for again (addMissingFonts)
-            if (deleteAfter != null) deleteAfter.delete();
-            UI.post(() -> { fontsState = r == 0 ? null : "Firmware not added: " + err
-                    + "\n" + KEYS_FIRMWARE_GUIDANCE; fontsLanded(a); });
+            // Keep a failed SAF-provider copy available for retry; a successful import can discard the temporary copy.
+            if (deleteAfter != null && r == 0) deleteAfter.delete();
+            UI.post(() -> {
+                fontsState = r == 0 ? null : "Firmware not added: " + err + "\n" + KEYS_FIRMWARE_GUIDANCE;
+                fontsLanded(a);
+            });
         }, "peanuts-fonts").start();
     }
 
@@ -530,7 +535,12 @@ public final class LibrarySettings {
                 return;
             }
             String name = displayName(a, u);
-            UI.post(() -> { PeanutsPrefs.firmwareDir(a, name != null ? name : "a firmware zip"); extractFonts(a, tmp.getPath(), tmp); });
+            UI.post(() -> {
+                // Store the actual copied file path, not its display name: the importer and retry path both need a readable filesystem path.
+                PeanutsPrefs.firmwareDir(a, tmp.getPath());
+                firmwareTried = tmp.getPath();
+                extractFonts(a, tmp.getPath(), tmp);
+            });
         }, "peanuts-firmware-copy").start();
     }
 

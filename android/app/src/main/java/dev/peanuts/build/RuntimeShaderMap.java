@@ -23,22 +23,29 @@ public final class RuntimeShaderMap {
     private static Set<Long> runtimeKeys(InputStream tools, String titleId) throws IOException {
         Set<Long> keys = new HashSet<>();
         String name = "dm/games/" + titleId + "/shader_map.tsv";
+        String profile = "dm/games/" + titleId + "/game.tsv";
+        boolean hasGameProfile = false;
         try (ZipInputStream zip = new ZipInputStream(tools)) {
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                if (profile.equals(e.getName())) hasGameProfile = true;
                 if (!name.equals(e.getName())) continue;
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
                 for (String line; (line = r.readLine()) != null; ) {
                     if (line.startsWith("#")) continue;
-                    String[] cols = line.split("\t");
+                    String[] cols = line.split("\\t");
                     if (cols.length >= 5 && cols[4].startsWith("/glslc_capture/")) {
                         try { keys.add(Long.parseUnsignedLong(cols[3], 16)); }
-                        catch (NumberFormatException ex) { throw new IOException("The app's list for this game is damaged. Install the app again, then tap Retry.\nInvalid run-time shader key in " + name, ex); }
+                        catch (NumberFormatException ex) { throw new IOException("The app's list for this game is damaged. Install the app again, then tap Retry.\\nInvalid run-time shader key in " + name, ex); }
                     }
                 }
                 return keys;
             }
         }
-        throw new IOException("The app's list for this game is missing. Install the app again, then tap Retry.\n" + titleId);
+        // A valid bring-up profile may deliberately have no shader_map.tsv yet. In that case
+        // there are no declared GLSLC capture keys; NVN capture and the packer's own checks
+        // continue independently. A missing game.tsv still means the APK lacks this profile.
+        if (hasGameProfile) return keys;
+        throw new IOException("The app's list for this game is missing. Install the app again, then tap Retry.\\n" + titleId);
     }
 
     /**

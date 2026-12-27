@@ -1,0 +1,3 @@
+# World War Z Android bring-up. This status includes the profile in APK builds and allows the on-device packer to scan the user's dump.
+# The title has not reached a verified playable state; do not change to playable until a shader library and an Android boot/render test exist.
+status	bring-up

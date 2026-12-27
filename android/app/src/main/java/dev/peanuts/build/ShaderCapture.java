@@ -41,11 +41,13 @@ public final class ShaderCapture {
         if (!active(a)) return;
         // A preparation boot gets no player's save, companion or sound, and no scripted input but the profile's own capture_keys.
         // PEANUTS: use the host's single default account; a multi-user selector would wait for input during Build.
-        env.removeIf(s -> s.startsWith("DM_KEYS=") || s.startsWith("DM_SAVE=") || s.startsWith("DM_GLSLC_CAPTURE=")
+        env.removeIf(s -> s.startsWith("DM_KEYS=") || s.startsWith("DM_SAVE=") || s.startsWith("DM_GLSLC_CAPTURE=") || s.startsWith("DM_NVN_SHDUMP=")
                 || s.startsWith("DM_AUDIO=") || s.startsWith("PN_COMPANION=")
                 || s.startsWith("DM_USERS=") || s.startsWith("DM_USER="));
         env.add("DM_SAVE=" + a.getIntent().getStringExtra(SAVE));
         env.add("DM_GLSLC_CAPTURE=" + a.getIntent().getStringExtra(DIR));
+        // Keep NVN captures separate from GLSLC captures; the host writes *.ctl/*.code here.
+        env.add("DM_NVN_SHDUMP=" + a.getIntent().getStringExtra(DIR) + "/nvn_shdump");
         env.add("DM_AUDIO=0");
         env.add("PN_COMPANION=off");
         // The empty save can leave a game on a first-run screen that waits for a button (issue #111): the profile's presses get it past

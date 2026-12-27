@@ -1,0 +1,106 @@
+name: World War Z Android APK
+
+on:
+  push:
+    branches:
+      - world-war-z-android-support
+    paths:
+      - '.github/workflows/world-war-z-android-apk.yml'
+      - 'android/**'
+      - 'dm/**'
+      - 'scripts/**'
+      - 'peanuts/**'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wwz-android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build World War Z ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout World War Z support branch
+        uses: actions/checkout@v4
+        with:
+          ref: world-war-z-android-support
+          submodules: recursive
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh ninja-build cmake git curl perl unzip zip
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android build components
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Python for Android profile assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python asset tools
+        run: python -m pip install --upgrade pip fonttools
+
+      - name: Build the on-device packer stage for ARM64
+        shell: zsh {0}
+        run: |
+          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/wwz-packer" all
+          test -s "$RUNNER_TEMP/wwz-packer/stage/lib/libpython3.14.so"
+          test -s "$RUNNER_TEMP/wwz-packer/stage/lib/libdmsh_xlate.so"
+          test -s "$RUNNER_TEMP/wwz-packer/stage/lib/libSPIRV-Tools-shared.so"
+
+      - name: Build World War Z Android APK
+        working-directory: android/app
+        env:
+          NX_PACK_STAGE: ${{ runner.temp }}/wwz-packer/stage
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon \
+            -PnxApp=wwz \
+            -PnxLabel="World War Z" \
+            -PnxGames=010099F013898000 \
+            -PnxVersion=0.1-wwz-bringup \
+            -PnxPackStage="$NX_PACK_STAGE" \
+            apk
+          test -s out/nxnative-android-wwz.apk
+
+      - name: Verify APK and report its identity
+        run: |
+          APK=android/app/out/nxnative-android-wwz.apk
+          file "$APK"
+          sha256sum "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 8
+
+      - name: Upload World War Z APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-war-z-android-arm64-apk
+          path: android/app/out/nxnative-android-wwz.apk
+          if-no-files-found: error
+          retention-days: 30

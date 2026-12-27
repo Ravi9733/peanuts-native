@@ -450,7 +450,11 @@ static void region_ask(uint64_t *r, int param) {
 static void region_got(uint64_t *r, int param) {
     mem_init();
     uint64_t a = param >= 0 && param < 31 ? r[param] : 0, ab = (uint64_t)(uintptr_t)g_alias;
-    if (a < ab || a - ab >= g_alias_cap) return;
+    if (a < ab || a - ab >= g_alias_cap) {
+        LOG("[RED] address region allocation failed: %.2f GB requested by %s (sdk+%#llx), returned %#llx",
+            t_rgn_size / 1073741824.0, t_rgn_who, (unsigned long long)t_rgn_via, (unsigned long long)a);
+        return;
+    }
     pthread_mutex_lock(&g_rgn_lock);
     if (g_nrgn == g_rgn_cap) {
         region_t *t = realloc(g_rgn, sizeof *t * (size_t)(g_rgn_cap ? 2 * g_rgn_cap : 256));

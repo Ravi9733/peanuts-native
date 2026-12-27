@@ -1,0 +1,138 @@
+name: World War Z Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [world-war-z-android-support]
+    paths:
+      - 'android/**'
+      - 'dm/**'
+      - 'peanuts/scripts/ondevice-stage.sh'
+      - 'scripts/**'
+      - '.github/workflows/wwz-android.yml'
+      - '.github/workflows/wwz-ondevice-stage.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wwz-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build real WWZ Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Android build tools and Linux build dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build clang lld pkg-config
+          : "${ANDROID_HOME:=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Verify toolchain
+        run: |
+          java -version
+          python3 --version
+          dotnet --version
+          cmake --version
+          ninja --version
+          test -d "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt"
+
+      - name: Regenerate shader chain headers for the checked-out tools
+        run: |
+          set -euo pipefail
+          python3 dm/gfx/tools/dmsh_chain.py --header
+          python3 dm/gfx/tools/vk_android_build.py --header
+          echo "===== Generated shader chain headers ====="
+          cat dm/gfx/nvn/dmsh_chain.h
+          cat dm/gfx/nvn/dmsh_chain_vk.h
+
+      - name: Build native on-device packer stage
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/wwz-ondevice"
+          zsh peanuts/scripts/ondevice-stage.sh "$WORK" all
+          STAGE="$WORK/stage"
+          for f in \
+            lib/libpython3.14.so \
+            lib/libnxpack.so \
+            lib/libzbicdec.so \
+            lib/libcra.so \
+            lib/libdmsh_xlate.so \
+            lib/libSPIRV-Tools-shared.so \
+            python/lib/python3.14/os.py \
+            python/bin/nxpack_worker \
+            python/lib/python3.14/site-packages/lz4/frame/__init__.py \
+            python/lib/python3.14/site-packages/lz4/frame/_frame.cpython-314-aarch64-linux-android.so \
+            python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so
+          do
+            test -s "$STAGE/$f" || { echo "::error::Missing stage file: $f"; exit 1; }
+          done
+          echo "WWZ_STAGE=$STAGE" >> "$GITHUB_ENV"
+          du -sh "$STAGE"
+
+      - name: Build World War Z APK with native packer
+        working-directory: android/app
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            -PnxGames=010099F013898000 \
+            -PnxApp=wwz \
+            -PnxPackStage="$WWZ_STAGE" \
+            apk
+
+      - name: Verify APK
+        run: |
+          APK="android/app/out/nxnative-android-wwz.apk"
+          test -s "$APK" || { find android/app -type f -name '*.apk' -print; echo "::error::WWZ APK output missing"; exit 1; }
+          ls -lh "$APK"
+          sha256sum "$APK" | tee android/app/out/SHA256SUMS.txt
+          unzip -l "$APK" | grep -E 'libnxhost_010099F013898000.so|libnxpack.so|libdmsh_xlate.so|libSPIRV-Tools-shared.so'
+
+      - name: Upload WWZ APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: World-War-Z-Android-APK
+          path: |
+            android/app/out/nxnative-android-wwz.apk
+            android/app/out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+# Rebuild after correcting the World War Z SDK 10.4.1 patch fingerprints.

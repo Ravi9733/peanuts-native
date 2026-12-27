@@ -368,7 +368,14 @@ out = os.path.join(cache_root, VK['DIR_PREFIX'] + VKV); os.makedirs(out, exist_o
 _g = dmsh_chain.read_stamp(out).get('game')
 if _g and _g != GAME.id: sys.exit(f'[RED] {out} holds the shader library of game {_g}, not {GAME.id}: give each game its own output directory')
 
-MAP = str(GAME.table('shader_map.tsv')); pc_of, loc = {}, {}
+MAP = str(GAME.table('shader_map.tsv'))
+# Bring-up profiles may not ship a profile shader_map.tsv yet. The split creates
+# the authoritative map for this exact dump beside its package directory.
+if not os.path.isfile(MAP):
+    _split_map = os.path.join(os.path.dirname(os.path.abspath(dm_dir)), 'shader_map.tsv')
+    if os.path.isfile(_split_map): MAP = _split_map
+    else: sys.exit(f'[RED] no shader_map.tsv in the game profile or beside the split package: {MAP}; {_split_map}')
+pc_of, loc = {}, {}
 for ln in open(MAP):
     c = ln.rstrip('\n').split('\t')
     if len(c) > 4 and c[0].endswith('.bin'): pc_of.setdefault(c[3], c[4]); loc.setdefault(c[3], (c[0], int(c[1])))
