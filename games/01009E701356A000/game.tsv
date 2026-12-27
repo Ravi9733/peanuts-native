@@ -1,6 +1,7 @@
-# Provisional profile migrated from the Destroy All Humans! bring-up data.
-# It has not been validated on a device with Peanuts Native 0.2.3.
-# Format: games/README.md
+# Provisional Android profile of Destroy All Humans! (Switch, update v65536).
+# Format: see games/README.md
+# Unreal Engine 4 / NVN. The previous bring-up found Unreal shader code archives in the game's PAK.
+# Status: provisional; the carried-over memory layout and shader tables have not been revalidated with the current packer or on a phone.
 
 # ---- Identity ----
 title_id	01009E701356A000
@@ -11,7 +12,7 @@ name	Destroy All Humans!
 app_category	public.app-category.games
 
 # ---- Versions ----
-# Original profile records update v65536; the displayed game version was not established.
+# The old survey did not record the human-readable game version; retain ? rather than guessing.
 build	v65536	?	main=72e8f20ebbdba29611a737a5e76006dc	sdk=b39add63421be525d352e576dab438d3	subsdk0=535249a546887cac875a099e9c8ef367
 package	v65536
 android_builds	v65536
@@ -22,7 +23,7 @@ modules	main subsdk0 sdk
 romfs_marker	DH/Content/Paks/pakchunk0-Switch.pak
 
 # ---- Memory ----
-# Values carried over from the previous profile; not yet re-measured on the current host.
+# Carried over from the older bring-up profile; not measured against the current host.
 mem_reserve	0x1028000000
 mem_alias	0x1000000000
 mem_stack	0x10000000
@@ -30,6 +31,6 @@ app_pool	0xCD500000
 sys_resource	0x4000000
 
 # ---- Shader split ----
-# Original Unreal shader archive grouping; needs validation against the 0.2.3 splitter.
+# UE4 Switch archive grouping from the older scan; current full/targeted split still needs to confirm it.
 shader_groups	GlobalShaderCache-=global ShaderArchive-Global-=global ShaderArchive-=game
-shader_note	Destroy All Humans! UE4 Switch shader archive scan (provisional)
+shader_note	Destroy All Humans! Unreal Engine 4 Switch shader archives (provisional)
