@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   android-apk:
-    name: Build native packer and DAH-enabled APK (Apple Silicon Mac runner)
-    runs-on: macos-15
-    timeout-minutes: 180
+    name: Build native packer and DAH-enabled APK (Ubuntu runner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - name: Checkout branch
         uses: actions/checkout@v4
@@ -42,6 +42,8 @@ jobs:
 
       - name: Install Android build components
         run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build build-essential patch perl
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
@@ -52,14 +54,14 @@ jobs:
           rustup default stable
           rustup target add aarch64-linux-android
 
-      - name: Install build tools
+      - name: Verify build tools
         run: |
-          brew install cmake ninja
           python3 --version
           zsh --version
           dotnet --version
           cmake --version
           ninja --version
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version
 
       - name: Validate DAH profile and generate runtime profile
         run: |
@@ -90,7 +92,7 @@ jobs:
             assembleDebug
           mkdir -p "$RUNNER_TEMP/dah-apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
-          shasum -a 256 "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
+          sha256sum "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
           ls -lh "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
 
       - name: Upload APK artifact
