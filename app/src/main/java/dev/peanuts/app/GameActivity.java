@@ -1931,8 +1931,14 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      */
     private void fitOrientation() {
         int side = Prefs.rotation(this);
-        int want = !orientationFixed() ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                : side == Prefs.ROTATION_FIXED ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE   // #899: one side, the sensor never flips it
+        // Destroy All Humans! (UE4/NVN) produces a landscape 16:9 frame. Its device log showed
+        // a portrait 1080x2400 Android swapchain while the guest window was 1280x720, even as
+        // audio and Vulkan frames progressed. Keep this title landscape even if global rotation
+        // is Automatic; other games continue to follow the player's preference.
+        boolean dahLandscape = "01009E701356A000".equals(getIntent().getStringExtra("title_id"));
+        int want = dahLandscape ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : !orientationFixed() ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : side == Prefs.ROTATION_FIXED ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : side == Prefs.ROTATION_REVERSE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
         if (getRequestedOrientation() != want) setRequestedOrientation(want);
