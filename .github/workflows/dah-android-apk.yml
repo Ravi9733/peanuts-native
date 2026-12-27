@@ -75,11 +75,14 @@ jobs:
 
       - name: Build real on-device packer stage
         run: |
-          zsh packer/android/build.sh "$RUNNER_TEMP/dah-packer" all
+          zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/dah-packer" all
           test -s "$RUNNER_TEMP/dah-packer/stage/lib/libpython3.14.so"
           test -s "$RUNNER_TEMP/dah-packer/stage/lib/libdmsh_xlate.so"
           test -s "$RUNNER_TEMP/dah-packer/stage/lib/libSPIRV-Tools-shared.so"
           test -s "$RUNNER_TEMP/dah-packer/stage/lib/libunoodle.so"
+          test -s "$RUNNER_TEMP/dah-packer/stage/python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so"
+          test -s "$RUNNER_TEMP/dah-packer/stage/python/lib/python3.14/lib-dynload/_nxaes.cpython-314-aarch64-linux-android.so"
+          test -x "$RUNNER_TEMP/dah-packer/stage/python/bin/nxpack_worker"
 
       - name: Build DAH-enabled debug APK
         run: |
