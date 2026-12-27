@@ -2,7 +2,7 @@
 <!-- games table row: sdk=unknown | engine=Unreal Engine 4 / NVN -->
 
 ## Status
-**Provisional profile only; not device-tested on Peanuts Native 0.2.3.** The previous branch had a shader archive scan and a 10,996-entry shader map. Its shader map, facts and pair tables have been carried forward as starting data, not accepted as a current split. The current PAK reader, shader chain and targeted split still need verification.
+**Provisional profile only; not device-tested on Peanuts Native 0.2.3.** The previous branch had a shader archive scan and a 36,503-row shader map and 32,991 shader-pair rows. A structural audit of the carried-over files found 36,503 shader-map rows and 32,991 shader-pair rows, with no duplicate rows or malformed pair columns. This is only a file-integrity check: it does not establish that the tables match the current splitter or game dump. The current PAK reader, shader chain and targeted split still need verification.
 
 ## Tested on
 None for this 0.2.3 profile. No boot, gameplay, frame-time or memory measurements are claimed.
