@@ -522,6 +522,45 @@ def v1_archives(romfs, mains=()):
         try: out.append((nm, archive_v1_decoded(b, f'{p}: {name}')))
         except (ValueError, struct.error, zlib.error) as e: print(f'[RED] {p}: {name}: version 1 archive not decoded ({e}); its shaders are left out', flush=True)
     return out
+def write_archive_v1_decoded(out, b, what='shader code archive'):
+    """Stream a version 1 archive into the version 2 decoded layout, inflating one Zlib shader at a time."""
+    import zlib
+    r = R(b, what=what)
+    if r.take('<I') != ARCHIVE_V1: raise ValueError(f'{what}: not a version 1 shader code archive')
+    n = r.take('<i')
+    if not 0 <= n <= len(b) // 37: raise ValueError(f'{what}: {n} entries do not fit in its {len(b):#x} bytes')
+    ents, hashes, table, off = [], bytearray(), bytearray(), 0
+    for _ in range(n):
+        h = r.raw(20)
+        pos, size, raw, freq = r.take('<QIIB')
+        if pos < 0 or size < 0 or raw < 0: raise ValueError(f'{what}: invalid shader entry')
+        ents.append((pos, size, raw, freq))
+        hashes.extend(h)
+        table.extend(struct.pack('<QIIB', off, raw, raw, freq))
+        off += raw
+    code = r.o
+    out.write(struct.pack('<II', ARCHIVE_VERSION, 0))
+    out.write(struct.pack('<I', n)); out.write(hashes)
+    out.write(struct.pack('<I', 0))
+    out.write(struct.pack('<I', n)); out.write(table)
+    out.write(struct.pack('<II', 0, 0))
+    for i, (pos, size, raw, _) in enumerate(ents):
+        comp = read_range_bytes(b, code + pos, size, f'{what}: shader {i}')
+        try:
+            if size != raw:
+                z = zlib.decompressobj()
+                data = z.decompress(comp)
+                data += z.flush()
+                if not z.eof: raise ValueError('incomplete Zlib stream')
+            else:
+                data = comp
+        except zlib.error as e:
+            raise ValueError(f'{what}: shader {i} does not inflate ({e})') from None
+        if len(data) != raw: raise ValueError(f'{what}: shader {i} inflates to {len(data):#x} bytes, not {raw:#x}')
+        out.write(data)
+    return n
+# PEANUTS end
+
 # PEANUTS end
 
 LZ4_RATIO = 255   # the most an LZ4 block expands: a match-length byte of 255 adds 255 output bytes for one input byte, every other part of a sequence less
@@ -868,7 +907,13 @@ def job(romfs, main_nso, work, decode=None, pak_decode=None):   # PEANUTS: pak_d
     for pak in unreal_paks(romfs, inline=False, mains=[main_nso]):
         p = Pak(pak, keys(pak))
         for path in sorted(x for x in p.files if x.endswith('.ushaderbytecode')):
-            b = p.read(path, decode=pak_decode); a = archive(b, f'{pak}: {path}'); name = os.path.basename(path)   # PEANUTS: pak_decode, an archive the pak compressed with the game's codec (LZ5)
+            b = p.read(path, decode=pak_decode); name = os.path.basename(path)   # PEANUTS: pak_decode, an archive the pak compressed with the game's codec (LZ5)
+            target = os.path.join(work, 'archives', name)
+            if len(b) >= 4 and struct.unpack_from('<I', b)[0] == ARCHIVE_V1:
+                with open(target, 'wb') as f: n = write_archive_v1_decoded(f, b, f'{pak}: {path}')
+                listing.append(dict(name=name, pak=os.path.relpath(pak, romfs), path=path, shaders=n, compressed=0, compression='Zlib, decoded'))
+                continue
+            a = archive(b, f'{pak}: {path}')
             comp = [i for i, (_, size, raw, _) in enumerate(a['shaders']) if size != raw]
             # PEANUTS begin: the work file is private until finish succeeds. On an Oodle block, replace the partial LZ4 attempt with the original archive.
             target = os.path.join(work, 'archives', name)
@@ -906,7 +951,7 @@ def finish(work, out):
         # PEANUTS begin: the job already wrote decoded LZ4 and IoStore archives in the final layout.
         source = os.path.join(work, 'archives', x['name'])
         tmp = os.path.join(out, x['name'] + '.partial')
-        if x.get('compression') in ('LZ4', 'IoStore, decoded'):
+        if x.get('compression') in ('LZ4', 'IoStore, decoded', 'Zlib, decoded'):
             try:
                 try: os.unlink(tmp)
                 except FileNotFoundError: pass
