@@ -100,10 +100,10 @@ jobs:
             -PnxPackStage="$RUNNER_TEMP/dah-packer/stage" \
             assembleDebug
           mkdir -p "$RUNNER_TEMP/dah-apk"
-          APK_PATH="build/outputs/apk/debug/app-debug.apk"
+          APK_PATH="build/outputs/apk/debug/nxnative-debug.apk"
           if [ ! -s "$APK_PATH" ]; then
             echo "Expected APK not found at $APK_PATH; available APK outputs:"
-            find build/outputs/apk -maxdepth 4 -type f -name '*.apk' -print 2>/dev/null || true
+            find build/outputs/apk -maxdepth 5 -type f -name '*.apk' -print 2>/dev/null || true
             exit 1
           fi
           cp "$APK_PATH" "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
