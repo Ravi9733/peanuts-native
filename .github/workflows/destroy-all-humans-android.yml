@@ -1,4 +1,5 @@
 name: Destroy All Humans Android APK
+# Rebuild after reviewing the uploaded Destroy All Humans profile and shader tables.
 
 on:
   push:
