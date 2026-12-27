@@ -1,0 +1,102 @@
+name: DAH Android APK build
+
+on:
+  push:
+    branches: [dah-on-peanuts-0.2.3]
+    paths:
+      - 'app/**'
+      - 'engine/**'
+      - 'games/01009E701356A000/**'
+      - 'packer/**'
+      - 'third_party/**'
+      - '.github/workflows/dah-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    name: Build native packer and DAH-enabled APK
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: dah-on-peanuts-0.2.3
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Set up Rust Android target
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+
+      - name: Install build tools
+        run: |
+          brew install cmake ninja
+          python3 --version
+          zsh --version
+          dotnet --version
+          cmake --version
+          ninja --version
+
+      - name: Validate DAH profile and generate runtime profile
+        run: |
+          sh scripts/check-profiles.sh 01009E701356A000
+          python3 games/game.py 01009E701356A000 header "$RUNNER_TEMP/dah_game_profile.h"
+          python3 engine/peanuts/profile/gen_runtime_profile.py profile 01009E701356A000 "$RUNNER_TEMP/01009E701356A000.profile.bin"
+          python3 engine/peanuts/profile/gen_runtime_profile.py check-all
+          test -s "$RUNNER_TEMP/01009E701356A000.profile.bin"
+
+      - name: Build real on-device packer stage
+        run: |
+          zsh packer/android/build.sh "$RUNNER_TEMP/dah-packer" all
+          test -s "$RUNNER_TEMP/dah-packer/stage/lib/libpython3.14.so"
+          test -s "$RUNNER_TEMP/dah-packer/stage/lib/libdmsh_xlate.so"
+          test -s "$RUNNER_TEMP/dah-packer/stage/lib/libSPIRV-Tools-shared.so"
+          test -s "$RUNNER_TEMP/dah-packer/stage/lib/libunoodle.so"
+
+      - name: Build DAH-enabled debug APK
+        run: |
+          cd app
+          ./gradlew --no-daemon \
+            -PnxApp=peanuts \
+            -PnxAppId=dahdev \
+            -PnxGames=01009E701356A000 \
+            -PnxGenericHost=true \
+            -PnxPackEngine=native \
+            -PnxPackStage="$RUNNER_TEMP/dah-packer/stage" \
+            assembleDebug
+          mkdir -p "$RUNNER_TEMP/dah-apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
+          shasum -a 256 "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
+          ls -lh "$RUNNER_TEMP/dah-apk/PeanutsNative-DAH-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeanutsNative-DAH-debug
+          path: ${{ runner.temp }}/dah-apk/PeanutsNative-DAH-debug.apk
+          if-no-files-found: error
+          retention-days: 14
