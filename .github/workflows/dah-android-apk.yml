@@ -118,3 +118,5 @@ jobs:
           path: ${{ runner.temp }}/dah-apk/PeanutsNative-DAH-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild after the verified DAH shader/profile table refresh.
